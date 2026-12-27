@@ -141,12 +141,12 @@ void starsDlg::onUpdateList(void)
         while(pStars->end() != iter)
         {
              //QTableWidgetItem* pItem = new QTableWidgetItem(QString("%1").arg(ndx));
-             QTableWidgetItem* pItemC = new QTableWidgetItem(QString("(%1, %2, %3)").arg((*iter)->getX()).arg((*iter)->getY()).arg((*iter)->getZ()));
-             QTableWidgetItem* pItemS = new QTableWidgetItem(QString("(%1, %2, %3)").arg((*iter)->getR()).arg((*iter)->getT()).arg((*iter)->getP()));
-             QTableWidgetItem* pItemT = new QTableWidgetItem(QString("%1").arg((*iter)->getType()));
-             QTableWidgetItem* pItemM = new QTableWidgetItem(QString("%1").arg((*iter)->getMass()));
-             QTableWidgetItem* pItemSi = new QTableWidgetItem(QString("%1").arg((*iter)->getRadius()));
-             QTableWidgetItem* pItemL = new QTableWidgetItem(QString("%1").arg((*iter)->getLum()));
+             QTableWidgetItem* pItemC = new QTableWidgetItem(QString("(%1, %2, %3)").arg((*iter)->X()).arg((*iter)->Y()).arg((*iter)->Z()));
+             QTableWidgetItem* pItemS = new QTableWidgetItem(QString("(%1, %2, %3)").arg((*iter)->dist()).arg((*iter)->lat()).arg((*iter)->lon()));
+             QTableWidgetItem* pItemT = new QTableWidgetItem(QString("%1").arg((*iter)->type()));
+             QTableWidgetItem* pItemM = new QTableWidgetItem(QString("%1").arg((*iter)->mass()));
+             QTableWidgetItem* pItemSi = new QTableWidgetItem(QString("%1").arg((*iter)->radius()));
+             QTableWidgetItem* pItemL = new QTableWidgetItem(QString("%1").arg((*iter)->lum()));
             
 
             // m_tblStars->setItem(ndx, 0, pItem);

@@ -11,11 +11,14 @@
 #include <iostream>
 #include <ostream>
 #include <fstream>
+#include <random>
 
 #include <cstdlib>
 #include <ctime>
 
+#include "logger.h"
 #include "nighsky.h"
+#include "threeDPoissonDist.h"
 #include "Projection.h"
 #include "Mollweide.h"
 #include "Orthographic.h"
@@ -42,27 +45,43 @@ const char* types[] = {"O", "B", "A", "F", "G", "K", "M"};
  * written   : GKHuber Apr 2015
  * modified  : GKHuber Nov 2021 - support for adding a second projection, move code to draw grid into the individual projection classes, added help system, added preferences
  *                                clean up GUI
+ * modified  : gkhuber Dec 2026 - (1) updated to using C++20 standard    
+ *                                (2) switched to using std::random for random number generation
+ *                                (3) update configuation dialog, and settings for planetary orbitral characteritics
  ************************************************************************************************************************************************************************************/
-nightSky::nightSky(QWidget *parent) : QMainWindow(parent), m_projection(nullptr), m_pGrid(nullptr), m_pScene(nullptr), m_pStars(nullptr), m_pHelp(nullptr)
+nightSky::nightSky(int32_t seed, const std::string& confFile, QWidget *parent) : QMainWindow(parent), m_pStars(nullptr), m_pHelp(nullptr), m_confFile(confFile)
 {
     //m_p3Dview = nullptr;
 
-    readSettings();               // read settings from configuration files...
-    setupUI();   
-    setupActions();
-    setupMenu();
-    init();
 
-    //SdebugStarLocs();
+  std::random_device rd;
+  std::mt19937       m_gen;
 
-    srand (static_cast <unsigned> (time(0)));
+  if (seed != 0xFFFFFFFF)
+  {
+    m_gen.seed(seed);
+  }
+  else
+  {
+    m_gen.seed(rd());
+  }
 
-    m_dist = new CGEVDist(12.9183, 2.37793, -1.0);        // setup our extreme value distribution for lumonisity.
+  readSettings();               // read settings from configuration files...
+  setupUI();   
+  setupActions();
+  setupMenu();
+  init();
+
+  //debugStarLocs();
+
+  //  srand (static_cast <unsigned> (time(0)));
+
+  //  m_dist = new CGEVDist(12.9183, 2.37793, -1.0);        // setup our extreme value distribution for lumonisity.
 
    
-    m_bDirty = false;
-    m_b3DShown = false;
-    m_fileName = "";
+  //m_bDirty = false;
+  //m_b3DShown = false;
+  m_fileName = "";
 }
 
 
@@ -129,6 +148,8 @@ void nightSky::setupUI()
     m_canvas->setMouseTracking(true);
     m_canvas->setBackgroundBrush(QBrush(Qt::blue));
     m_canvas->setGeometry(QRect(5, 5, 1029, 699));
+    m_canvas->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+    m_canvas->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
 
     this->setCentralWidget(centralwidget);
         
@@ -182,6 +203,7 @@ void nightSky::setupMenu()
     viewMenu->addAction(m_pViewZoomIn);
     viewMenu->addAction(m_pViewZoomOut);
     viewMenu->addAction(m_pViewZoomFit);
+    viewMenu->addAction(m_pViewCenter);
     viewMenu->addAction(m_pViewRedraw);
     viewMenu->addSeparator();
     viewMenu->addAction(m_pViewStars);
@@ -265,6 +287,10 @@ void nightSky::setupActions()
     m_pViewZoomFit->setStatusTip("Zoom to fit window");
     connect(m_pViewZoomFit, SIGNAL(triggered()), this, SLOT(onZoomFit()));
 
+    m_pViewCenter = new QAction("Center display", this);
+    m_pViewCenter->setStatusTip("center the display on the origin");
+    connect(m_pViewCenter, SIGNAL(triggered()), this, SLOT(onCenter()));
+
     m_pViewStars = new QAction("View Stars", this);
     m_pViewStars->setStatusTip("View details on generated stars");
     connect(m_pViewStars, SIGNAL(triggered()), this, SLOT(onViewStars()));
@@ -272,10 +298,6 @@ void nightSky::setupActions()
     m_pViewRedraw = new QAction("Redraw map", this);
     m_pViewRedraw->setStatusTip("Redraws the current image");
     connect(m_pViewRedraw, SIGNAL(triggered()), this, SLOT(onViewRedraw()));
-
-    m_pDebugLumDist = new QAction("View Lum Dist", this);
-    m_pDebugLumDist->setStatusTip("View stellar luminosity distribution");
-    connect(m_pDebugLumDist, SIGNAL(triggered()), this, SLOT(onDispLum()));
 
     m_pFileExit = new QAction("e&Xit", this);
     m_pFileExit->setShortcuts(QKeySequence::Quit);
@@ -337,7 +359,7 @@ void nightSky::init()
 
 
 
-/**********************************************************************************************************************************************************************************
+/********************************************************************************************************************** 
  * function  : readSettings
  *
  * abstract  : This reads the saved settings from the registry or init file based on OS.
@@ -347,9 +369,13 @@ void nightSky::init()
  * returns   : void
  *
  * written   : GKHuber Nov 2021
- ************************************************************************************************************************************************************************************/
+ * modified  : Dec 2026 (gkhuber) added check to see if configuration was read from a file, if so we skip reading from 
+ *                                a default location.
+ *********************************************************************************************************************/
 void nightSky::readSettings()
 {
+  if (m_confFile.empty())
+  {
     QSettings   settings("Anzus", "Night Sky");
 
     m_displayGrid = settings.value("display/showGrid", true).toBool();
@@ -359,13 +385,42 @@ void nightSky::readSettings()
     m_nProjRadius = settings.value("display/ProjectionRadius", 400).toInt();
     m_fDensity = settings.value("simulation/StellarDensity", 0.130262f).toFloat();
     m_fRadius = settings.value("simulation/SimulationRadius", 20.0).toFloat();
+    m_semiMajor = settings.value("planetary/semiMajor", 1.0).toFloat();
+    m_eccentricty = settings.value("planetary/eccentricity", 0.0167).toFloat();
+    m_inclination = settings.value("planetary/inclination", 1.578690).toFloat();
+    m_lonAscNode = settings.value("planetary/lonAscendingNode", 348.73936).toFloat();
+    m_argPeriapsis = settings.value("planetary/argPeriapsis", 102.9).toFloat();
+    m_obliquity = settings.value("planetary/obliquity", 23.43577).toFloat();
+  } 
+  else
+  {
+    readConfigFile();
+  }
+}
+
+
+
+/**********************************************************************************************************************
+ * function  : readConfigFile
+ *
+ * abstract  : This reads a custom configuration file  The custom configuation file is written in JSON.
+ *
+ * parameters:
+ *
+ * returns   : void
+ *
+ * written   : Dec 2026 (gkhuber)
+ *********************************************************************************************************************/
+void nightSky::readConfigFile()
+{
+  // TODO : create this
 }
 
 
 
 
-/**********************************************************************************************************************************************************************************
- * function  : readSettings
+/**********************************************************************************************************************
+ * function  : writeSetting
  *
  * abstract  : This writes the current setting to the registryor init file based on OS.
  *
@@ -374,9 +429,13 @@ void nightSky::readSettings()
  * returns   : void
  *
  * written   : GKHuber Nov 2021
- ************************************************************************************************************************************************************************************/
+ * modified  : Dec 2026 (gkhuber) modified to check to see if the configuration was read in from a file and not 
+ *                                over -write the configuration if it was.
+ *********************************************************************************************************************/
 void nightSky::writeSettings()
 {
+  if (m_confFile.empty())
+  {
     QSettings settings("Anzus", "Night Sky");
 
     settings.setValue("display/showGrid", m_displayGrid);
@@ -386,8 +445,38 @@ void nightSky::writeSettings()
     settings.setValue("display/ProjectionRadius", m_nProjRadius);
     settings.setValue("simulation/StellarDensity", m_fDensity);
     settings.setValue("simulation/SimulationRadius", m_fRadius);
+    settings.setValue("planetary/semiMajor", m_semiMajor);
+    settings.setValue("planetary/eccentricity",m_eccentricty);
+    settings.setValue("planetary/inclination", m_inclination);
+    settings.setValue("planetary/lonAscendingNode", m_lonAscNode);
+    settings.setValue("planetary/argPeriapsis", m_argPeriapsis);
+    settings.setValue("planetary/obliquity", m_obliquity);
+  }
+  else if (m_bConfigDirty)
+  {
+    writeConfigFile();
+  }
 }
 
+
+
+/**********************************************************************************************************************
+ * function  : writeConfigFile
+ *
+ * abstract  : This writes a custom configuration file.  This funcion is only called if an alternative configuration is
+ *             being used (i.e. passed in on the command line) and the configuration has been changed via to config
+ 8             dialog.  The custom configuation file is written in JSON.
+ *
+ * parameters:
+ *
+ * returns   : void
+ *
+ * written   : Dec 2026 (gkhuber)
+ *********************************************************************************************************************/
+void nightSky::writeConfigFile()
+{
+  // TODO : wite this 
+}
 
 
 
@@ -535,14 +624,14 @@ void nightSky::onOpen()
                     rfile.seekg(offset, std::ios::beg);           // more to records stat
                 }
 
-                for (int ndx = 0; ndx < cntStars; ndx++)
-                {
-                    struct star    temp;
-                    rfile.read((char*)&temp, sizeof(struct star));
-                    CStar* star = new CStar(temp.star_radius, temp.star_theta, temp.star_phi, temp.star_type, temp.star_mass, true);
-                    m_vecStars.push_back(star);
+                //for (int ndx = 0; ndx < cntStars; ndx++)
+                //{
+                //    struct star    temp;
+                //    rfile.read((char*)&temp, sizeof(struct star));
+                //    CStar* star = new CStar(temp.star_radius, temp.star_theta, temp.star_phi, temp.star_type, temp.star_mass, true);
+                //    m_vecStars.push_back(star);
 
-                }
+                //}
 
                 // populate all views.
                 populateList();
@@ -583,6 +672,8 @@ void nightSky::onOpen()
  * returns   : void
  *
  * written   : GKHuber Apr 2015
+ * modified  : Dec 2026 (gkhuber) removed reference to 'clearStarLocs() as it is not longer needed.  Using a 3D poisson
+ *             distribution takes care of ensuring stars are not to close.
  ************************************************************************************************************************************************************************************/
 void nightSky::onNew()
 {
@@ -600,8 +691,7 @@ void nightSky::onNew()
     }
  
     genStarLocs();              // generate a new vector of starts
-    cleanStarLocs();            // insure that stars are not to close
-    
+        
     populateList();             // populate all views.
     drawStarField();
 
@@ -610,7 +700,7 @@ void nightSky::onNew()
 
 
 
-/**********************************************************************************************************************************************************************************
+/**********************************************************************************************************************
  * function  : onClose
  *
  * abstract  :
@@ -620,7 +710,7 @@ void nightSky::onNew()
  * returns   : void
  *
  * written   : GKHuber Apr 2015
- ************************************************************************************************************************************************************************************/
+ *********************************************************************************************************************/
 void nightSky::onClose()
 {
     if(m_bDirty)
@@ -638,25 +728,25 @@ void nightSky::onClose()
 }
 
 
-/**********************************************************************************************************************************************************************************
+/***********************************************************************************************************************
  * function  : onSave
  *
- * abstract  : save the current star data in a file on the hard-drive.  This file is in binary format, and it consists of a header (see struct hdr) and then an array of star
- *             records (see struct star).
+ * abstract  : save the current star data in a file on the hard-drive.  This file is in binary format, and it consists 
+ *             of a header (see struct hdr) and then an array of star records (see struct star).
  *
  * parameters: void
  *
  * returns   : void
  *
  * written   : GKHuber Dec 2021
- ************************************************************************************************************************************************************************************/
+ **********************************************************************************************************************/
 void nightSky::onSave()
 {
     int    ndx = 1;
 
-    if(m_vecStars.size() > 0)                           // if we don't have star data alert user and dump out of function...
+    if(m_vecStars.size() > 0)                 // if we don't have star data alert user and dump out of function...
     {
-        if(m_fileName == "")                            // if we don't have a file path get one ....
+        if(m_fileName == "")                  // if we don't have a file path get one ....
         {
             QString filters = "data files (*.sky *.dat);;all files (*.*)";
             
@@ -675,7 +765,7 @@ void nightSky::onSave()
             // write out the header
             struct hdr  header;
             memcpy(header.hdr_id, "nsky", 4);
-            header.hdr_id[4] = (VER_MAJOR << 4) | ((VER_MINOR << 4) >> 4);
+            header.hdr_id[4] = (MAJOR << 4) | ((MINOR << 4) >> 4);
             header.hdr_id[5] = (testVal == (htons(testVal)) ? ENDIAN_B : ENDIAN_L);
             header.hdr_display = this->getProjType();
             header.hdr_cbRecord = sizeof(struct star);
@@ -710,17 +800,18 @@ void nightSky::onSave()
 
 
 
- /**********************************************************************************************************************************************************************************
+ /*********************************************************************************************************************
   * function  : onSaveAs
   *
-  * abstract  : all onSaveAs needs to do is insure that we are using a new file name. by resetting m_fileName to an empty string, we are insure that onSave asks for a name.
+  * abstract  : all onSaveAs needs to do is insure that we are using a new file name. by resetting m_fileName to an 
+  *             empty string, we are insure that onSave asks for a name.
   *
   * parameters:
   *
   * returns   : void
   *
   * written   : GKHuber Apr 2015
-  ************************************************************************************************************************************************************************************/
+  ********************************************************************************************************************/
 void nightSky::onSaveAs()
 {
     if(m_fileName != "")
@@ -733,10 +824,11 @@ void nightSky::onSaveAs()
 
 
 
- /**********************************************************************************************************************************************************************************
+ /*********************************************************************************************************************
   * function  : :onExport
   *
-  * abstract  : export the data in DXF (drawing exchange format) file scale factor 10 is used for brightest stars (observed luminosity, 1 is used for lowest stars)
+  * abstract  : export the data in DXF (drawing exchange format) file scale factor 10 is used for brightest stars 
+  *             (observed luminosity, 1 is used for lowest stars)
   *
   * parameters:
   *
@@ -744,11 +836,11 @@ void nightSky::onSaveAs()
   *
   * written   : GKHuber Apr 2015
   * modified  : GKHuber Nov 2021 - changed star shape from rhombus' to circles, also modified scaling with luminosity
-  ************************************************************************************************************************************************************************************/
+  ********************************************************************************************************************/
 void nightSky::onExport()
 {
     BOOL             result = TRUE;
-    CDxfFileWrite    dxffile;                                        // TODO : pass in location of library, not hard code into constructor....
+    CDxfFileWrite    dxffile;                // TODO : pass in location of library, not hard code into constructor....
 
     QString filters = "data exchange files (*.dxf);;CC2 files (*.fcw);;all files (*.*)";
     QString exportName = QFileDialog::getSaveFileName(this, "nightSky -- Export file name", "./", filters);
@@ -847,19 +939,19 @@ void nightSky::onExport()
         }
  
         // output based on brightness 0 - 16 stars_1 through stars_5
-        if ((*iter)->getLum() <= 0.001)
+        if ((*iter)->lum() <= 0.001)
             dxffile.SetCurrentLayer(const_cast<char*>("stars_1"));
-        else if ((*iter)->getLum() <= 0.01)
+        else if ((*iter)->lum() <= 0.01)
             dxffile.SetCurrentLayer(const_cast<char*>("stars_2"));
-        else if ((*iter)->getLum() <= 0.1)
+        else if ((*iter)->lum() <= 0.1)
             dxffile.SetCurrentLayer(const_cast<char*>("stars_3"));
-        else if ((*iter)->getLum() <= 1.00)
+        else if ((*iter)->lum() <= 1.00)
             dxffile.SetCurrentLayer(const_cast<char*>("stars_4"));
-        else if ((*iter)->getLum() <= 10.00)
+        else if ((*iter)->lum() <= 10.00)
             dxffile.SetCurrentLayer(const_cast<char*>("stars_5"));
-        else if ((*iter)->getLum() <= 100)
+        else if ((*iter)->lum() <= 100)
             dxffile.SetCurrentLayer(const_cast<char*>("stars_6"));
-        else if ((*iter)->getLum() <= 1000)
+        else if ((*iter)->lum() <= 1000)
             dxffile.SetCurrentLayer(const_cast<char*>("stars_7"));
         else
             dxffile.SetCurrentLayer(const_cast<char*>("stars_8"));
@@ -877,7 +969,7 @@ void nightSky::onExport()
 }
 
 
-/**********************************************************************************************************************************************************************************
+/**********************************************************************************************************************
  * function  : onExit
  *
  * abstract  : 
@@ -887,7 +979,7 @@ void nightSky::onExport()
  * returns   : void
  *
  * written   : GKHuber Apr 2015
- ************************************************************************************************************************************************************************************/
+ *********************************************************************************************************************/
 void nightSky::onExit()
 {
     qDebug() << "in onExit\n";
@@ -910,18 +1002,18 @@ void nightSky::onExit()
 }
 
 
-// 
- /**********************************************************************************************************************************************************************************
-  * function  : closeEvent
-  *
-  * abstract  : 
-  *
-  * parameters:
-  *
-  * returns   : void
-  *
-  * written   : GKHuber Nov 2021
-  ************************************************************************************************************************************************************************************/
+
+/**********************************************************************************************************************
+ * function  : closeEvent
+ *
+ * abstract  : 
+ *
+ * parameters:
+ *
+ * returns   : void
+ *
+ * written   : GKHuber Nov 2021
+**********************************************************************************************************************/
 void nightSky::closeEvent(QCloseEvent* evt)
 {
     if (nullptr != m_pStars)
@@ -943,7 +1035,7 @@ void nightSky::closeEvent(QCloseEvent* evt)
 
 
 
-/**********************************************************************************************************************************************************************************
+/**********************************************************************************************************************
  * function  : onPerfs
  *
  * abstract  :
@@ -953,7 +1045,8 @@ void nightSky::closeEvent(QCloseEvent* evt)
  * returns   : void
  *
  * written   : GKHuber Nov 2021
- ************************************************************************************************************************************************************************************/
+ * modified  : Dec 2026 (gkhuber) added code to get and save orbital data
+ *********************************************************************************************************************/
 void nightSky::onPrefs()
 {
     configDlg   dlg(this);
@@ -969,6 +1062,12 @@ void nightSky::onPrefs()
         m_nProjRadius = dlg.projRadius();
         m_fDensity = dlg.density();
         m_fRadius = dlg.radius();
+        m_semiMajor = dlg.semimajor();
+        m_eccentricty = dlg.eccen();
+        m_inclination = dlg.inc();
+        m_lonAscNode = dlg.raan();
+        m_argPeriapsis = dlg.argPerapsis();
+        m_obliquity = dlg.obliquity();
 
         writeSettings();             // update settings
         init();                      // update graphic components
@@ -978,7 +1077,7 @@ void nightSky::onPrefs()
 }
 
 
-/**********************************************************************************************************************************************************************************
+/**********************************************************************************************************************
  * function  : onZoomOut
  *
  * abstract  :
@@ -988,7 +1087,7 @@ void nightSky::onPrefs()
  * returns   : void
  *
  * written   : GKHuber Apr 2015
- ************************************************************************************************************************************************************************************/
+ *********************************************************************************************************************/
 void nightSky::onZoomOut()
 {
     if(NULL != m_canvas)
@@ -997,7 +1096,7 @@ void nightSky::onZoomOut()
 
 
 
-/**********************************************************************************************************************************************************************************
+/**********************************************************************************************************************
  * function  : onZoomIn
  *
  * abstract  :
@@ -1007,14 +1106,14 @@ void nightSky::onZoomOut()
  * returns   : void
  *
  * written   : GKHuber Apr 2015
- ************************************************************************************************************************************************************************************/
+ *********************************************************************************************************************/
 void nightSky::onZoomIn()
 {
     if(NULL != m_canvas)
         m_canvas->scale(2.0, 2.0);
 }
 
-/**********************************************************************************************************************************************************************************
+/**********************************************************************************************************************
  * function  : onZoomFit
  *
  * abstract  :
@@ -1023,16 +1122,30 @@ void nightSky::onZoomIn()
  *
  * returns   : void
  *
- * written   : GKHuber Apr 2026
- ************************************************************************************************************************************************************************************/
+ * written   : GKHuber Jan 2026
+ *********************************************************************************************************************/
 void nightSky::onZoomFit()
 {
   m_canvas->fitInView(m_canvas->scene()->sceneRect(), Qt::KeepAspectRatio);
 }
 
+/**********************************************************************************************************************
+ * function  : onCenter
+ *
+ * abstract  :
+ *
+ * parameters:
+ *
+ * returns   : void
+ *
+ * written   : GKHuber Jan 2026
+ *********************************************************************************************************************/
+void nightSky::onCenter()
+{
+  m_canvas->centerOn(QPointF(0.0, 0.0));
+}
 
-
-/**********************************************************************************************************************************************************************************
+/**********************************************************************************************************************
  * function  : onViewRedraw
  *
  * abstract  : This function forces a redraw of the scene - this is useful after changing the map projection
@@ -1042,7 +1155,7 @@ void nightSky::onZoomFit()
  * returns   : void
  *
  * written   : GKHuber Nov 2021
- ************************************************************************************************************************************************************************************/
+ *********************************************************************************************************************/
 void nightSky::onViewRedraw()
 {
     if (m_vecStars.size() > 0)
@@ -1055,7 +1168,7 @@ void nightSky::onViewRedraw()
 }
 
 
-/**********************************************************************************************************************************************************************************
+/**********************************************************************************************************************
  * function  : onViewStars
  *
  * abstract  :
@@ -1065,7 +1178,7 @@ void nightSky::onViewRedraw()
  * returns   : void
  *
  * written   : GKHuber Nov 2021
- ************************************************************************************************************************************************************************************/
+ *********************************************************************************************************************/
 void nightSky::onViewStars()
 {
     if (nullptr == m_pStars)
@@ -1085,7 +1198,7 @@ void nightSky::onViewStars()
 
 
 
-/**********************************************************************************************************************************************************************************
+/**********************************************************************************************************************
  * function  : onView3D
  *
  * abstract  :
@@ -1095,7 +1208,7 @@ void nightSky::onViewStars()
  * returns   : void
  *
  * written   : GKHuber Apr 2015
- ************************************************************************************************************************************************************************************/
+ *********************************************************************************************************************/
 void nightSky::onView3D()
 {
     //if(m_p3Dview == nullptr)                // never instatiated the view yet...
@@ -1118,83 +1231,107 @@ void nightSky::onView3D()
 }
 
 
- /**********************************************************************************************************************************************************************************
+
+ /*********************************************************************************************************************
   * function  : onDispLum
   *
-  * abstract  : // TODO : fix this .....
-  *
-  * parameters:
+  * abstract  : converts a star location (x,y,z) from 3D-poisson sampling into an actual star.  We calculate the 
+  *             following properties
+  *               (1) lat and lon in degrees
+  *               (2) star mass - see table below.
+  *               (3) radius r = M^{0.5} if M \ge M_{sol}, r = M^{0.8} if M \lt M_{sol}
+  *               (4) luminosity = R^2T^4
+  * 
+  *             the frequencies come from https://www.youtube.com/watch?v=hG1of0MroM8.  The assumption is made that the
+  *             stellar density is approximately 0.004 stars/ly*3 or with 1 parsec = 3.26 ly) we have approximately
+  *             0.1386 stars/pc^3.  This implies that the average distance between stars is 1.25 parsec's or 4 ly.
+  * 
+  * Stellar distribution:
+  *  class |  frequency |   mass, (solar masses) |   temperature, kelvin |  color  | 100,000        
+  *    O   |  0.00003%  |      \ge 16            |   \ge 30,000          |  9BB0FF |     0.03
+  *    B   |  0.13%     |      2.10 - 16         |   10,000 - 30,000     |  AABFFF |   130
+  *    A   |  0.6%      |      1.40 - 2.10       |   7,500  - 10,000     |  CAD7FF |   600
+  *    F   |  3%        |      1.04 - 1.40       |   6,000  -  7,500     |  F8F7FF |  3000
+  *    G   |  7.6%      |      0.80 - 1.04       |   5,200  -  6,000     |  FFF4EA |  7600
+  *    K   |  12.1%     |      0.45 - 0.80       |   3,700  -  5,200     |  FFD2A1 | 12100 
+  *    M   |  76.45%    |      0.08 - 0.45       |   2,400  -  3,700     |  FFCC6F | 76500
+  * 
+  * in code the probably of 'O' type stars slightly elevated so there is a chance of them occuring.
   *
   * returns   : void
   *
   * written   : GKHuber Apr 2015
-  ************************************************************************************************************************************************************************************/
-void nightSky::onDispLum()
+  * modifies  : Dec 2026 (gkhuber) renamed from onDispLum to genStarProps, used to convert a star location in to the 
+  *             actual properties for the star.
+  ********************************************************************************************************************/
+void nightSky::genStarProps(CStar* pstar)
 {
-    std::vector<CStar*>::iterator    iter;
+  std::uniform_real_distribution<double_t> udist(0.0, 1.0);
 
-    int     dist[7];
-    std::pair<float, float>    masses[7];
-    std::pair<float, float>    lumin[7];
+  struct stellarDist
+  {
+    double_t pct;
+    char     HZtype;
+    double_t minMass;
+    double_t maxMass;
+    double_t minTemp;
+    double_t maxTemp;
+  };
+  struct stellarDist dist[7] = { {0.0002, 'O', 16  , 99  , 30000, 52000},
+                                 {0.0013, 'B', 2.10, 16  , 10000, 30000},
+                                 {0.0055, 'A', 1.40, 2.10,  7500, 10000},
+                                 {0.0300, 'F', 1.04, 1.40,  6000,  7500},
+                                 {0.0760, 'G', 0.80, 1.04,  5200,  6000},
+                                 {0.1210, 'K', 0.45, 0.80,  3700,  5200},
+                                 {0.7645, 'M', 0.08, 0.45, 2400,  3700}};
 
-    int     starCnt;
-
-
-    for(int ndx = 0; ndx < 7; ndx++) 
-    {
-        dist[ndx] = 0;                // initialize distribution array....
-        masses[ndx].first = 100.0;    // initialize mass distribution array....
-        masses[ndx].second = 0.0;
-        lumin[ndx].first = 35778;      // initialize luminosity distribution array....
-        lumin[ndx].second = 0.0;
-    }
-
-
-
-    if(0 == (starCnt = m_vecStars.size()))
-    {
-        qDebug() << "you need to generate a distribution first";
-    }
-    else
-    {
-        iter = m_vecStars.begin();
-
-        
-        while(m_vecStars.end() != iter)
-        {
-            // get the stellar distribution...
-            dist[(*iter)->getType()]++;
-
-            // get the min/max by stellar type...
-            if((*iter)->getMass() < masses[(*iter)->getType()].first) masses[(*iter)->getType()].first = (*iter)->getMass();
-            if((*iter)->getMass() > masses[(*iter)->getType()].second) masses[(*iter)->getType()].second = (*iter)->getMass();
-
-            // get the min/max luminosity by stellar type...
-            if((*iter)->getLum() < lumin[(*iter)->getType()].first) lumin[(*iter)->getType()].first = (*iter)->getLum();
-            if((*iter)->getLum() > lumin[(*iter)->getType()].second) lumin[(*iter)->getType()].second = (*iter)->getLum();
-            ++iter;
-        }
-
-        
-        qDebug() << "stellar distribution by type:";
-        for(int ndx = 0; ndx < 7; ndx++)
-            qDebug() << "    type: " << types[ndx] << " number : " << dist[ndx] << " frequency: "  << 100.0*(float)dist[ndx]/(float)starCnt;
-
-        qDebug() << "stellar masses by type (relative to M-sol):";
-        for(int ndx = 0; ndx < 7;ndx++)
-            qDebug() << "    type: " << types[ndx] << " min mass: " << masses[ndx].first << ", max mass: " << masses[ndx].second;
-
-        qDebug() << "stellar luminosity by type (relative to sol):";
-        for(int ndx = 0; ndx < 7; ndx++)
-            qDebug() << "    type: " << types[ndx] << " min luminosity: " << lumin[ndx].first << ", max luminosity: " << lumin[ndx].second;
-    }
+    // (1) determine the class of the star
+    std::vector<double_t> freqs;
+    for (auto c : dist) freqs.push_back(c.pct);
+    std::discrete_distribution<size_t> classDist(freqs.begin(), freqs.end());
     
+    auto idx = classDist(m_gen);
+    pstar->type(idx);
+
+    struct stellarDist type = dist[idx];
+
+    // (2) convert x,y,z -> lat, lon
+    double_t radius = std::sqrt(pstar->X() * pstar->X() + pstar->Y() * pstar->Y() + pstar->Z() * pstar->Z());
+                                         
+    pstar->dist(radius);
+    pstar->lat(std::acos(pstar->Z() / radius));                    // calc polar angle
+    pstar->lon(std::atan2(pstar->Y(), pstar->X()));                // calc azmuthal angle
+
+
+    std::uniform_real_distribution<double_t> pctDist(0, 1);
+    // (2) generate mass
+    double_t minMass = type.minMass;
+    double_t maxMass = type.maxMass;
+    pstar->mass(minMass + (maxMass - minMass) * pctDist(m_gen));
+
+    // (3) generate radius                  radius r = M^{0.57} if M \ge 1.5*M_{sol}, r = M^{0.8} if M \lt 1.5M_{sol}
+    pstar->radius(pstar->mass() <= 1.5 ? std::pow(pstar->mass(), 0.8) : std::pow(pstar->mass(), 0.57));
+
+    // (4) generate temperature
+    double_t minTemp = type.minTemp;
+    double_t maxTemp = type.maxTemp;
+    pstar->temp(minTemp + (maxTemp - minTemp) * pctDist(m_gen));
+
+    // (4) generate luminosity                               luminosity L = R^2T^4  all quanities relative to sol values
+    pstar->lum(pstar->radius()* pstar->radius()* std::pow(pstar->temp(), 4));
+
+
+    // (5) generate effective luminosity                     apply inverse square law
+    double_t  distFactor = pstar->dist() / m_nProjRadius;
+    pstar->effLum(pstar->lum() / (distFactor * distFactor));
+
+ 
 }
 
 
 
 
-/**********************************************************************************************************************************************************************************
+/**********************************************************************************************************************
  * function  : onHelp
  *
  * abstract  :
@@ -1204,7 +1341,7 @@ void nightSky::onDispLum()
  * returns   : void
  *
  * written   : GKHuber Nov 2021
- ************************************************************************************************************************************************************************************/
+ *********************************************************************************************************************/
 void nightSky::onHelp()
 {
     if (nullptr == m_pHelp)
@@ -1219,7 +1356,7 @@ void nightSky::onHelp()
 }
 
 
-/**********************************************************************************************************************************************************************************
+/**********************************************************************************************************************
  * function  : onAbout
  *
  * abstract  :
@@ -1229,7 +1366,7 @@ void nightSky::onHelp()
  * returns   : void
  *
  * written   : GKHuber Nov 2021
- ************************************************************************************************************************************************************************************/
+ *********************************************************************************************************************/
 void nightSky::onAbout()
 {
     aboutDlg dlg(this);
@@ -1238,7 +1375,8 @@ void nightSky::onAbout()
 
 
 
- /**********************************************************************************************************************************************************************************
+
+ /*********************************************************************************************************************
   * function  : genStarLocs
   *
   * abstract  : we use the estimate of 0.130262 star per cubic parsec (3.26 cubic light years)
@@ -1248,160 +1386,30 @@ void nightSky::onAbout()
   * returns   : void
   *
   * written   : GKHuber Apr 2015
-  ************************************************************************************************************************************************************************************/
+  * modified  : gkhuber( Dec 2026) changed generation method to a 3D Poisson sampling method
+  ********************************************************************************************************************/
 void nightSky::genStarLocs()
 {
-    float    modelSize = m_fRadius;                         // radius of sphere, in parsecs   
-    float    radiusSquared = modelSize*modelSize;           // pre-calculate radius squared, so we don't do it in a loop
-  
-    float  volSphere = (4.0*PI*modelSize*modelSize*modelSize)/3.0;
-        
-    int    m_nCntStarts = volSphere * m_fDensity;
+  double_t    simRadius = m_fRadius;
+  double_t    simVolume = 4 * PI * simRadius * simRadius * simRadius / 3;        // simulation volume cu parsecs
+  double_t    stellarDensity = 0.130262;                                         // stars per cu parsecs
+  double_t    cntStars = m_fDensity * simVolume;                                 // number of stars we want
 
-    for(int ndx = 0; ndx < m_nCntStarts; ndx++)
+  threeDPoissonDist dist(simRadius, 3.26, std::floor(cntStars), m_gen);                 // generate the distribution of points
+  std::vector<point3d> locs = dist.getPoints();
+
+  if (locs.size() > 0)
+  {
+    for (point3d pt : locs)
     {
-        if(m_nCntStarts > 300)                   // only show progress bar if generating 300 or more stars
-        {
-            if((ndx != 0) && (ndx % 200))
-            {
-                QString strStatus = QString("generated %1 / %2 stars (%3 %)").arg(ndx + 1).arg(m_nCntStarts). arg((100*(ndx+1))/ m_nCntStarts);
-                m_statusbar->showMessage(strStatus);
-            }
-        }
+      CStar* pTemp = new CStar(pt.x, pt.y, pt.z);
+      genStarProps(pTemp);
+      m_vecStars.push_back(pTemp);                                               //  push onto vector of stars
 
-        float tempX, tempY, tempZ;
-        
-        // TODO : see if there is a better way of generating uniform points in a sphere....
-        do
-        {
-            // generate a random number in range [0, 2*modelSize], then subtract modelSize to get a range of [-modelSize, modelSize]
-            tempX = 2*modelSize*static_cast<float>(rand()/static_cast<float>((RAND_MAX+1))) - modelSize;
-            tempY = 2*modelSize*static_cast<float>(rand()/static_cast<float>((RAND_MAX+1))) - modelSize;
-            tempZ = 2*modelSize*static_cast<float>(rand()/static_cast<float>((RAND_MAX+1))) - modelSize;
-        } while((tempX*tempX + tempY*tempY + tempZ*tempZ) > radiusSquared);         // generated point is outside of sphere, discard
-        
-        CStar*  pTemp = new CStar(tempX, tempY, tempZ, false /* , m_dist*/);        
-
-        m_vecStars.push_back(pTemp);
     }
+  }
 }
 
-
-/*
- * insure that two stars are not too close together
- * given the estimate of 0.130262 star per cubic parsec (3.26 cubic light years); minimum distance between stars is 1.25 parsec's (4 light years)
- */
- /**********************************************************************************************************************************************************************************
-  * function  :  clearStarLocs
-  *
-  * abstract  :
-  *
-  * parameters:
-  *
-  * returns   : void
-  *
-  * written   : GKHuber Apr 2015
-  ************************************************************************************************************************************************************************************/
-void nightSky::cleanStarLocs()
-{
-    m_statusbar->showMessage(QString("Starting to deconflict star locations"));
-    // TODO : this is naive, there should be a better way of doing this
-
-    // for(ndx = 0; ndx < cnt-1; ndx++)
-    //   for(jdx = ndx + 1; jdx < cnt; jdx++)
-    //     if((star[ndx].radius - star[jdx].radius) < 4       // potential 'hit'
-    //         // calculate distance using rectangular coordinates
-    //         // 'delete second point if too close  ?? -probably should set to a default value so we do mess with ndx & jdx
-    m_statusbar->showMessage(QString("deconfliction done"));
-}
-
-
-
- /**********************************************************************************************************************************************************************************
-  * function  : debugStarLocs
-  *
-  * abstract  :  This function positions stars at well defined locations to test the rendering and transformation engines.  We set the star type to 'O' and it mass to 17 for easy
-  *              visulation.  These test cases are now stored in files since the saving and reading functions are now implemented.  We assume a radius of 20 parsecs.  Coordinates 
-  *              are <radius, latitude, longitude>  where latitude is in range [0, pi] and longitude is in range [-pi, pi].
-  *
-  * parameters: void 
-  *
-  * returns   : void
-  *
-  * written   : GKHuber Apr 2015
-  *                     Dec 2021 - Function is depricated now that reading and writing to a file is implemented
-  ************************************************************************************************************************************************************************************/
-void nightSky::debugStarLocs()
-{
-    // test case 1: draws points at grid points....
-    m_vecStars.push_back(new CStar(             0,             0,              20, 0, 17.0));     // (-90,   0)
-    m_vecStars.push_back(new CStar( 14.1421356237,	           0,	14.1421356237, 0, 17.0));   // (-45,   0)
-    m_vecStars.push_back(new CStar(            10,	          10,	14.1421356237, 0, 17.0));   // (-45,  45)   
-    m_vecStars.push_back(new CStar(             0, 14.1421356237,	14.1421356237, 0, 17.0));       // (-45,  90)
-    m_vecStars.push_back(new CStar(           -10,	          10,	14.1421356237, 0, 17.0));   // (-45, 135)
-    m_vecStars.push_back(new CStar(-14.1421356237,	           0,	14.1421356237, 0, 17.0));   // (-45, 180)
-    m_vecStars.push_back(new CStar(           -10,	         -10,	14.1421356237, 0, 17.0));   // (-45,-135)
-    m_vecStars.push_back(new CStar(             0,-14.1421356237,	14.1421356237, 0, 17.0));       // (-45, -90)
-    m_vecStars.push_back(new CStar(            10,	         -10,	14.1421356237, 0, 17.0));   // (-45, -45)
-    m_vecStars.push_back(new CStar( 14.1421356237,	           0,	14.1421356237, 0, 17.0));   // (-45,   0)
-    m_vecStars.push_back(new CStar(            20,	           0,	            0, 0, 17.0));   // (  0,   0)
-    m_vecStars.push_back(new CStar( 14.1421356237, 14.1421356237,            	0, 0, 17.0));       // (  0,  45)
-    m_vecStars.push_back(new CStar(             0,	          20,	            0, 0, 17.0));   // (  0,  90)
-    m_vecStars.push_back(new CStar(-14.1421356237, 14.1421356237,	            0, 0, 17.0));       // (  0, 135)
-    m_vecStars.push_back(new CStar(           -20,	           0,	            0, 0, 17.0));   // (  0, 180)
-    m_vecStars.push_back(new CStar(-14.1421356237,-14.1421356237,	            0, 0, 17.0));       // (  0,-135)
-    m_vecStars.push_back(new CStar(             0,	         -20,	            0, 0, 17.0));   // (  0, -90)
-    m_vecStars.push_back(new CStar( 14.1421356237,-14.1421356237,	            0, 0, 17.0));       // (  0, -45)
-    m_vecStars.push_back(new CStar(            20,	           0,	            0, 0, 17.0));   // (  0,   0)
-    m_vecStars.push_back(new CStar( 14.1421356237,	           0,  -14.1421356237, 0, 17.0));   // ( 45,   0)
-    m_vecStars.push_back(new CStar(            10,	          10,  -14.1421356237, 0, 17.0));   // ( 45,  45)
-    m_vecStars.push_back(new CStar(             0, 14.1421356237,  -14.1421356237, 0, 17.0));     // ( 45,  90)
-    m_vecStars.push_back(new CStar(           -10,	          10,  -14.1421356237, 0, 17.0));   // ( 45, 135)
-    m_vecStars.push_back(new CStar(-14.1421356237,	           0,  -14.1421356237, 0, 17.0));   // ( 45, 180)
-    m_vecStars.push_back(new CStar(           -10,	         -10,  -14.1421356237, 0, 17.0));   // ( 45,-135)
-    m_vecStars.push_back(new CStar(             0,-14.1421356237,  -14.1421356237, 0, 17.0));     // ( 45, -90)
-    m_vecStars.push_back(new CStar(            10,	         -10,  -14.1421356237, 0, 17.0));   // ( 45, -45)
-    m_vecStars.push_back(new CStar( 14.1421356237,	           0,  -14.1421356237, 0, 17.0));   // ( 45,   0)
-    m_vecStars.push_back(new CStar(             0,	           0,             -20, 0, 17.0));   // ( 90,   0)
-
-    // test case 2 - horizontal arrow pointing at prime meridian northren hemisphere, eastern side.
-    //m_vecStars.push_back(new CStar(20, 1.832595, -0.523599, 0, 17, true));  // 15N, 30W
-    //m_vecStars.push_back(new CStar(20, 1.832595, -0.558505, 0, 17, true));  // 15N, 32W
-    //m_vecStars.push_back(new CStar(20, 1.832595, -0.593412, 0, 17, true));  // 15N, 34W
-    //m_vecStars.push_back(new CStar(20, 1.832595, -0.628319, 0, 17, true));  // 15N, 36W
-    //m_vecStars.push_back(new CStar(20, 1.850048, -0.523599, 0, 17, true));  // 17N, 30W
-    //m_vecStars.push_back(new CStar(20, 1.815141, -0.523599, 0, 17, true));  // 13N, 30W
-
-    // test case 3 - horizontal arrow pointing at prime meridian southren hemisphere, western side.
-    //m_vecStars.push_back(new CStar(20, 0.785398, 0.523599, 0, 17, true));  // 45S, 30E
-    //m_vecStars.push_back(new CStar(20, 0.785398, 0.558505, 0, 17, true));  // 45S, 32E
-    //m_vecStars.push_back(new CStar(20, 0.785398, 0.593412, 0, 17, true));  // 45S, 34E
-    //m_vecStars.push_back(new CStar(20, 0.785398, 0.628319, 0, 17, true));  // 45S, 36E
-    //m_vecStars.push_back(new CStar(20, 0.802851, 0.523599, 0, 17, true));  // 43S, 30E
-    //m_vecStars.push_back(new CStar(20, 0.767944, 0.523599, 0, 17, true));  // 47S, 30E
-
-    // test case 4 - verticle arrow pointing south on prime meridian, in northren hemisphere
-    //m_vecStars.push_back(new CStar(20, 1.832595, 0, 0, 17, true));            // 15N, 0W
-    //m_vecStars.push_back(new CStar(20, 1.867501, 0, 0, 17, true));            // 17N, 0W
-    //m_vecStars.push_back(new CStar(20, 1.902408, 0, 0, 17, true));            // 19N, 0W
-    //m_vecStars.push_back(new CStar(20, 1.937314, 0, 0, 17, true));            // 21N, 0W
-    //m_vecStars.push_back(new CStar(20, 1.972221, 0, 0, 17, true));            // 23N, 0W
-    //m_vecStars.push_back(new CStar(20, 1.832595, 0.0349065, 0, 17, true));    // 15N, 2E
-    //m_vecStars.push_back(new CStar(20, 1.832595, -0.0349065, 0, 17, true));   // 15N, 2W
-
-    // test case 5 - verticle arrow pointing north on prime meridian, in southern hemisphere
-    //m_vecStars.push_back(new CStar(20, 1.308996, 0, 0, 17, true));            // 15S, 0W
-    //m_vecStars.push_back(new CStar(20, 1.274089, 0, 0, 17, true));            // 17S, 0W
-    //m_vecStars.push_back(new CStar(20, 1.239182, 0, 0, 17, true));            // 19S, 0W
-    //m_vecStars.push_back(new CStar(20, 1.204276, 0, 0, 17, true));            // 21S, 0W
-    //m_vecStars.push_back(new CStar(20, 1.169369, 0, 0, 17, true));            // 23S, 0W
-    //m_vecStars.push_back(new CStar(20, 1.308996, 0.0349065, 0, 17, true));    // 15N, 2E
-    //m_vecStars.push_back(new CStar(20, 1.308996, -0.0349065, 0, 17, true));   // 15N, 2W
-
-    populateList();             // populate all views.
-    drawStarField();
-}
- 
 
 
 /**********************************************************************************************************************************************************************************
@@ -1441,8 +1449,8 @@ void nightSky::drawStarField()
 
     while(m_vecStars.end() != iter)
     {
-        float  lat = (*iter)->getLat();
-        float  lon = (*iter)->getLon();
+        float  lat = (*iter)->lat();
+        float  lon = (*iter)->lon();
 
         if(cntStars > 300)
         {

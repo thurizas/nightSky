@@ -10,6 +10,8 @@
 #include <QWheelEvent>
 #include <QDebug>
 
+#include <QScrollBar>
+
 #include <iostream>
 
 
@@ -27,6 +29,9 @@
 starView::starView(QWidget* parent) : QGraphicsView(parent), m_pParent(parent)
 { 
 	m_pMainWnd = reinterpret_cast<nightSky*>(m_pParent->parentWidget());
+	m_defaultCursor = this->cursor();
+
+
 }
 
 
@@ -44,6 +49,7 @@ starView::starView(QWidget* parent) : QGraphicsView(parent), m_pParent(parent)
 starView::starView(QGraphicsScene* scene, QWidget* parent) : QGraphicsView(scene, parent), m_pParent(parent)
 {  
 	m_pMainWnd = reinterpret_cast<nightSky*>(m_pParent->parentWidget());
+	m_defaultCursor = this->cursor();
 }
 
 
@@ -138,57 +144,56 @@ void starView::wheelEvent(QWheelEvent* evt)
 **********************************************************************************************************************/
 void starView::mouseMoveEvent(QMouseEvent* evt)
 {
-	static bool bMoving = false;
-	int32_t   transX = 0, transY = 0;
-	int32_t   startX = 0, startY = 0;
-	int32_t   stopX = 0, stopY = 0;
-
 	const int margin = 20;                                  // margin width in pixels
-
-	//qDebug() << QString("in mouse move event, location is: (%1,%2)").arg(evt->pos().x()).arg(evt->pos().y());
-
-	if (((evt->buttons() & Qt::LeftButton) == Qt::LeftButton) && !bMoving)         // initialize the move logic...
-	{
-		bMoving = true;
-
-		startX = mapFromGlobal(evt->screenPos()).x();
-		startY = mapFromGlobal(evt->screenPos()).y();
-	}
-
-	if (((evt->buttons() & Qt::LeftButton) != Qt::LeftButton) && bMoving)
-	{
-		bMoving = false;
-
-		stopX = mapFromGlobal(evt->screenPos()).x();
-		stopY = mapFromGlobal(evt->screenPos()).y();
-		
-		transX = stopX - startX;
-		transY = stopY - stopY;
-
-		if (transX != 0 || transY != 0)
-		{
-			QRectF rect = sceneRect();
-			rect.translate(QPointF{ (qreal)transX, (qreal)transY });
-			setSceneRect(rect);
-		}
-	}
 
 	QPointF   sceneLoc = mapToScene(evt->pos());
 
 	QString strStatus = QString("cursor at %1, %2").arg(sceneLoc.x()).arg(sceneLoc.y());
 	m_pMainWnd->statusBar()->showMessage(strStatus);
 
+	if (m_dragging)
+	{
+		qDebug() << "drag operation in progress.";
+		
+		double_t dx = (m_ptStart.x() - sceneLoc.x())/100;
+		double_t dy = (m_ptStart.x() - sceneLoc.x())/100;
+
+		qDebug() << "     change is: " << dx << ", " << dy << ")";
+
+		horizontalScrollBar()->setValue(dx);
+		verticalScrollBar()->setValue(dy);
+		update();
+
+		m_ptStart = sceneLoc;
+
+	}
+
 }
 
+/**********************************************************************************************************************
+* function  : mousePressEvent
+*
+* abstract  : 
+*
+* parameters:
+*
+* retuns    :
+*
+* written   : GKHuber Jan 2026
+**********************************************************************************************************************/
 void starView::mousePressEvent(QMouseEvent* evt)
 {
 	if (evt->button() == Qt::LeftButton)
 	{
-		qDebug() << "left mouse pressed";
+		setCursor(Qt::ClosedHandCursor);
+		m_dragging = true;
+		m_ptStart = mapToScene(evt->pos());            // point where we are at
 	}
 	else if (evt->button() == Qt::MiddleButton)
 	{
-		qDebug() << "middle mouse pressed";
+		m_ptStart = mapToScene(evt->pos());
+		centerOn(m_ptStart.x(), m_ptStart.y());
+		update();
 	}
 	else if (evt->button() == Qt::RightButton)
 	{
@@ -202,11 +207,23 @@ void starView::mousePressEvent(QMouseEvent* evt)
 	QGraphicsView::mousePressEvent(evt);
 }
 
+/**********************************************************************************************************************
+* function  : mouseReleaseEvent
+*
+* abstract  : 
+*
+* parameters:
+*
+* retuns    :
+*
+* written   :  GKHuber Jan 2026
+**********************************************************************************************************************/
 void starView::mouseReleaseEvent(QMouseEvent* evt)
 {
 	if (evt->button() == Qt::LeftButton)
 	{
-		qDebug() << "left mouse released";
+		setCursor(m_defaultCursor);
+		m_dragging = false;
 	}
 	else if (evt->button() == Qt::MiddleButton)
 	{

@@ -6,7 +6,7 @@
 #include <QOpenGLShaderProgram>
 #include <QCoreApplication>
 
-#include <GL/include/glut.h>
+#include <GL/glut.h>
 #include "OGLWidget.h"
 #include <math.h>
 

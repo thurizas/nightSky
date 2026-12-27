@@ -12,7 +12,6 @@
 #include <QMenuBar>
 #include <QStatusBar>
 #include <QWidget>
-//#include <QGraphicsView>
 #include <QGraphicsScene>
 
 #include "starView.h"
@@ -90,7 +89,7 @@ class nightSky : public QMainWindow
 public:
 
     enum projType { PROJ_MOLLWEIDE = 1, PROJ_ORTHRO };
-    explicit nightSky(QWidget *parent = 0);
+    explicit nightSky(int32_t, const std::string&, QWidget *parent = 0);
     ~nightSky();
 
     void resizeEvent(QResizeEvent*);
@@ -102,6 +101,12 @@ public:
     int     getProjRadius() { return m_nProjRadius; }
     float   getStellarDensity() { return m_fDensity; }
     float   getSimRadius() { return  m_fRadius; } 
+    float   getSemimajor() { return m_semiMajor; }
+    float   getEccn() { return m_eccentricty; }
+    float   getInc() { return m_inclination; }
+    float   getRaan() { return m_lonAscNode;  }
+    float   getPerapsis() { return m_argPeriapsis; }
+    float   getObliquity() { return m_obliquity; }
 
     std::vector<CStar*>* getStarData() { return &m_vecStars; }
 
@@ -122,9 +127,10 @@ private slots:
     void onZoomOut();
     void onZoomIn();
     void onZoomFit();
+    void onCenter();
     void onViewRedraw();
     void onViewStars();
-    void onDispLum();
+    
     void onHelp();
     void onAbout();
 
@@ -134,13 +140,16 @@ private:
     void setupActions();
     void readSettings();
     void writeSettings();
+    void readConfigFile();
+    void writeConfigFile();
     void init();
 
     int  checkSave();
     void initInterface();
     void genStarLocs();
-    void debugStarLocs();
-    void cleanStarLocs();
+    void genStarProps(CStar*);  
+    //void debugStarLocs();
+    //void cleanStarLocs();
     void populateList();
     void drawStarField();
 
@@ -155,7 +164,13 @@ private:
     int            m_nCntStarts;     // set number of star to generate, default is 1000
     float          m_fDensity;       // stellar density, default is 0.130262 star per cubic parsec (3.26 cubic light years)
     float          m_fRadius;        // radius to simulate stars in, default is 20 parsecs
-
+    float          m_semiMajor;      // planetary semi major axis, in AU
+    float          m_eccentricty;    // planetary eccentricity
+    float          m_inclination;    // plaetary orbit inclination, in degrees
+    float          m_lonAscNode;     // planetary ascending node, in degrees
+    float          m_argPeriapsis;   // planetary argument of perapsis, in degrees
+    float          m_obliquity;      // planetary obliquity, in degrees
+    
     // menu actions...
     QAction*        m_pFileOpen;
     QAction*        m_pFileNew;
@@ -168,6 +183,7 @@ private:
     QAction*        m_pViewZoomIn;
     QAction*        m_pViewZoomOut;
     QAction*        m_pViewZoomFit;
+    QAction*        m_pViewCenter;
     QAction*        m_pViewRedraw;
     QAction*        m_pView3D;
     QAction*        m_pViewStars;
@@ -188,15 +204,16 @@ private:
     //C3DDisplay*     m_p3Dview;
 
     // variables for state....
+    std::mt19937         m_gen;
     std::vector<CStar*>  m_vecStars;
-    CProjection*         m_projection;                   // pointer to projection in use
-    CGrid*               m_pGrid;
-    QGraphicsScene*      m_pScene;
-    CGEVDist*            m_dist;
-    QString              m_fileName;
-    bool                 m_bDirty;
-    bool                 m_b3DShown;
-
+    CProjection*         m_projection = nullptr;    // pointer to projection in use
+    CGrid*               m_pGrid = nullptr;
+    QGraphicsScene*      m_pScene = nullptr;
+    std::string          m_confFile;
+    QString              m_fileName;                // file name data loaded from
+    bool                 m_bDirty = false;
+    bool                 m_b3DShown = false;
+    bool                 m_bConfigDirty = false;    // flag if config has been changed 
 };
 
 #endif // NIGHSKY_H

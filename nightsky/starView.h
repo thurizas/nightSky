@@ -2,6 +2,7 @@
 
 
 #include <QGraphicsView>
+#include <QCursor>
 
 class QWidget;
 class QGraphicsScene;
@@ -29,4 +30,8 @@ protected:
 private:
 	QWidget*       m_pParent;
 	nightSky*      m_pMainWnd;
+
+	bool           m_dragging = false;
+	QCursor        m_defaultCursor;
+	QPointF        m_ptStart;
 };
