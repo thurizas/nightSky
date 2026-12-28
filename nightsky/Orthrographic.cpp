@@ -8,7 +8,7 @@
 #include <QPainterPath>
 
 // r is radius of projection, default is 400
-COrthographic::COrthographic(float r) : m_fRadius(r)
+COrthographic::COrthographic(double_t r) : m_fRadius(r)
 {
     calcEquator(12);                     // default value is for a 30-degree separation.
 }
@@ -80,7 +80,7 @@ void COrthographic::calcEquator(int segs)
  * 
  * written   : GKHuber Dec 2021
  ************************************************************************************************************************************************************************************/
-std::pair<int, int> COrthographic::convert(float lat, float lng)
+std::pair<int, int> COrthographic::convert(double_t lat, double_t lng)
 {
     float x, y;
 

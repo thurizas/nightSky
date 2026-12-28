@@ -12,7 +12,7 @@ public:
     CProjection(void);
     virtual ~CProjection(void);
 
-    virtual std::pair<int, int> convert(float, float) = 0;
+    virtual std::pair<int, int> convert(double_t, double_t) = 0;
     virtual void drawGrid(CGrid*, QGraphicsScene*) = 0;
     virtual void drawGrid(CGrid*, CDxfFileWrite*) = 0;
 

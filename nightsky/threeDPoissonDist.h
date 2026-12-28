@@ -71,7 +71,8 @@ private:
 	int32_t        m_cellsPerDimension;
 	size_t         m_nbrCells;
 
-	struct cell*         m_grid = nullptr;
+	//struct cell*         m_grid = nullptr;
+	std::vector<struct cell> m_grid;
 	std::vector<point3d> m_pts;
 	std::vector<point3d> m_working;
 

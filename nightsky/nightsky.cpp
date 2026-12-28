@@ -211,8 +211,8 @@ void nightSky::setupMenu()
     viewMenu->addSeparator();
     viewMenu->addAction(m_pViewPrefs);
 
-    QMenu*  debugMenu = menuBar()->addMenu("Debug");
-    debugMenu->addAction(m_pDebugLumDist);
+    //QMenu*  debugMenu = menuBar()->addMenu("Debug");
+    //debugMenu->addAction(m_pDebugLumDist);
     
     QMenu*  helpMenu = menuBar()->addMenu("&Help");
     helpMenu->addAction(m_pHelpAbout);
@@ -384,7 +384,8 @@ void nightSky::readSettings()
     m_nProjType = settings.value("display/ProjectionType", 1).toInt();
     m_nProjRadius = settings.value("display/ProjectionRadius", 400).toInt();
     m_fDensity = settings.value("simulation/StellarDensity", 0.130262f).toFloat();
-    m_fRadius = settings.value("simulation/SimulationRadius", 20.0).toFloat();
+    m_fRadius = settings.value("simulation/SimulationRadius", 10.0).toFloat();
+    m_fMinSep = settings.value("simulation/MinSeparation", 5.61184).toFloat();
     m_semiMajor = settings.value("planetary/semiMajor", 1.0).toFloat();
     m_eccentricty = settings.value("planetary/eccentricity", 0.0167).toFloat();
     m_inclination = settings.value("planetary/inclination", 1.578690).toFloat();
@@ -445,6 +446,7 @@ void nightSky::writeSettings()
     settings.setValue("display/ProjectionRadius", m_nProjRadius);
     settings.setValue("simulation/StellarDensity", m_fDensity);
     settings.setValue("simulation/SimulationRadius", m_fRadius);
+    settings.setValue("simulation/MinSeparation", m_fMinSep);
     settings.setValue("planetary/semiMajor", m_semiMajor);
     settings.setValue("planetary/eccentricity",m_eccentricty);
     settings.setValue("planetary/inclination", m_inclination);
@@ -652,11 +654,11 @@ void nightSky::onOpen()
     }
     catch(std::ifstream::failure exc)
     {
-        std::cout << "error opening/reading file" << std::endl;
+      CLogger::getInstance()->outMsg(0, CLogger::level::ERR, "error opening/reading file");
     }
     catch (std::bad_alloc exc)
     {
-        std::cout << "memory allocation error" << std::endl;
+      CLogger::getInstance()->outMsg(0, CLogger::level::ERR, "memory allocation error");
     }
 }
 
@@ -1062,6 +1064,7 @@ void nightSky::onPrefs()
         m_nProjRadius = dlg.projRadius();
         m_fDensity = dlg.density();
         m_fRadius = dlg.radius();
+        m_fMinSep = dlg.minSep();
         m_semiMajor = dlg.semimajor();
         m_eccentricty = dlg.eccen();
         m_inclination = dlg.inc();
@@ -1298,8 +1301,9 @@ void nightSky::genStarProps(CStar* pstar)
     // (2) convert x,y,z -> lat, lon
     double_t radius = std::sqrt(pstar->X() * pstar->X() + pstar->Y() * pstar->Y() + pstar->Z() * pstar->Z());
                                          
-    pstar->dist(radius);
-    pstar->lat(std::acos(pstar->Z() / radius));                    // calc polar angle
+    pstar->dist(radius);                                           // set distance from from primary
+    double_t colatitude = std::acos(pstar->Z()/radius);            // polar angle in range [0, \pi]
+    pstar->lat(PI/2 - colatitude);                                 // polar angle in range [\pi/2, -\pi/2]
     pstar->lon(std::atan2(pstar->Y(), pstar->X()));                // calc azmuthal angle
 
 
@@ -1312,13 +1316,13 @@ void nightSky::genStarProps(CStar* pstar)
     // (3) generate radius                  radius r = M^{0.57} if M \ge 1.5*M_{sol}, r = M^{0.8} if M \lt 1.5M_{sol}
     pstar->radius(pstar->mass() <= 1.5 ? std::pow(pstar->mass(), 0.8) : std::pow(pstar->mass(), 0.57));
 
-    // (4) generate temperature
+    // (4) generate temperature              kelvin degrees, T_sol = ~5777
     double_t minTemp = type.minTemp;
     double_t maxTemp = type.maxTemp;
     pstar->temp(minTemp + (maxTemp - minTemp) * pctDist(m_gen));
 
     // (4) generate luminosity                               luminosity L = R^2T^4  all quanities relative to sol values
-    pstar->lum(pstar->radius()* pstar->radius()* std::pow(pstar->temp(), 4));
+    pstar->lum(pstar->radius()* pstar->radius()* std::pow((pstar->temp()/TSOL), 4));
 
 
     // (5) generate effective luminosity                     apply inverse square law
@@ -1390,22 +1394,27 @@ void nightSky::onAbout()
   ********************************************************************************************************************/
 void nightSky::genStarLocs()
 {
-  double_t    simRadius = m_fRadius;
+  double_t    simRadius = m_fRadius;                                             // simulation radius in parsecs
   double_t    simVolume = 4 * PI * simRadius * simRadius * simRadius / 3;        // simulation volume cu parsecs
   double_t    stellarDensity = 0.130262;                                         // stars per cu parsecs
   double_t    cntStars = m_fDensity * simVolume;                                 // number of stars we want
+  double_t    minDistance = 5.61184;                 // 3.26;                    // want 16.16 cells per dimension
 
-  threeDPoissonDist dist(simRadius, 3.26, std::floor(cntStars), m_gen);                 // generate the distribution of points
+  threeDPoissonDist dist(simRadius, minDistance, std::floor(cntStars), m_gen);   // generate the distribution of points
   std::vector<point3d> locs = dist.getPoints();
 
   if (locs.size() > 0)
   {
     for (point3d pt : locs)
     {
-      CStar* pTemp = new CStar(pt.x, pt.y, pt.z);
-      genStarProps(pTemp);
-      m_vecStars.push_back(pTemp);                                               //  push onto vector of stars
+      double_t dist2 = (simRadius * PC2LY) * (simRadius * PC2LY);                // simulation radius squared in ly^2
 
+      if (pt.x * pt.x + pt.y * pt.y + pt.z * pt.z < dist2)                       // cull points outside of sphere
+      {
+        CStar* pTemp = new CStar(pt.x, pt.y, pt.z);
+        genStarProps(pTemp);
+        m_vecStars.push_back(pTemp);                                             //  push onto vector of stars
+      }
     }
   }
 }
@@ -1457,6 +1466,7 @@ void nightSky::drawStarField()
             if((cnt != 0) && (cnt % 200))
             {
                 QString strStatus = QString("calculating projection coordinates %1 / %2 stars (%3 %)").arg(cnt).arg(cntStars). arg((100*(cnt))/cntStars);
+                CLogger::getInstance()->outMsg(0, CLogger::level::NOTICE, "%s", strStatus.toStdString().c_str());
                 m_statusbar->showMessage(strStatus);
                 QEventLoop   evtLoop(this);
                 evtLoop.processEvents(QEventLoop::ExcludeUserInputEvents);           // let any queued events be processed
@@ -1464,7 +1474,6 @@ void nightSky::drawStarField()
         }
 
         CStar  star = *(*iter);
-        std::cout << (star);
 
         (*iter)->draw(m_projection, m_pScene);
         ++iter;

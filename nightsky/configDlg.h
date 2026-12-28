@@ -25,6 +25,7 @@ public:
   int  projRadius() { return m_nProjRadius; }
   float radius() { return m_fRadius; }
   float density() { return m_fDensity; }
+  float minSep() { return m_fMinSep; }
   uint32_t cntStars() { return  m_cntStars;}
   float_t semimajor() { return m_semimajor; }
   float_t eccen() { return m_eccentricity; }
@@ -50,6 +51,7 @@ private:
   QComboBox*   m_cboProjection;
   QLineEdit*   m_txtStarCnt;
   QLineEdit*   m_txtDensity;
+  QLineEdit*   m_txtMinSep;
   QLineEdit*   m_txtRadius;
   QLineEdit*   m_txtLatSpace;
   QLineEdit*   m_txtLonSpace;
@@ -69,6 +71,7 @@ private:
   int          m_nProjRadius;    // radius of projection screen
   float_t      m_fRadius;        // radius of simulation space, pc
   float_t      m_fDensity;       // stars per pc^3
+  float_t      m_fMinSep;        // minimum separation in ly
   uint32_t     m_cntStars;       // number of stars to be calculated
   float_t      m_semimajor;      // semi-major axis in AU
   float_t      m_eccentricity;   //

@@ -15,15 +15,15 @@
 class COrthographic : public CProjection
 {
 public:
-    COrthographic(float);
+    COrthographic(double_t);
     ~COrthographic(void);
 
-    std::pair<int, int> convert(float, float);
+    std::pair<int, int> convert(double_t, double_t);
     void drawGrid(CGrid*, QGraphicsScene*);
     void drawGrid(CGrid*, CDxfFileWrite* pdxffile);
 
 private:
-    float                  m_fRadius;
+  double_t                  m_fRadius;
     std::vector<ppointT>   m_vecEquator;
 
     void calcEquator(int segs);

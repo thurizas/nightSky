@@ -3,6 +3,8 @@
 #include "common.h"
 #include "logger.h"
 
+#include <QString>
+
 #include <cstdint>
 #include <cmath>
 #include <random>
@@ -31,7 +33,7 @@
  *********************************************************************************************************************/
 threeDPoissonDist::threeDPoissonDist(float_t sz, float_t min, uint32_t mpts, const std::mt19937& gen) : m_modelSize(sz), m_minDistance(min), m_maxPts(mpts), m_gen(gen)
 {
-  double_t size = 2 * m_modelSize * PC2LY;                                     // size of model space in ly
+ double_t size = 2 * m_modelSize * PC2LY;                                     // size of model space in ly
   double_t gridSize = m_minDistance/sqrt3;                                     // grid size
                    
   // TEST CODE - OVERRIDE PREVIOUS VALUES
@@ -46,9 +48,10 @@ threeDPoissonDist::threeDPoissonDist(float_t sz, float_t min, uint32_t mpts, con
   m_maxCoord = { m_minCoord.x + cellsPerDimension * gridSize, m_minCoord.y + cellsPerDimension * gridSize, m_minCoord.z + cellsPerDimension * gridSize };
   m_gridSize = { gridSize, gridSize, gridSize };
   
- m_nbrCells = cellsPerDimension * cellsPerDimension * cellsPerDimension;      // total number of cells
+  m_nbrCells = cellsPerDimension * cellsPerDimension * cellsPerDimension;      // total number of cells
 
-  m_grid = new struct cell [m_nbrCells];                                       // allocate three dimensional grid
+  //m_grid = new struct cell [m_nbrCells];                                       // allocate three dimensional grid
+  m_grid.resize(m_nbrCells);
 
   if (m_pts.size() > 0) m_pts.clear();
   if (m_working.size() > 0) m_working.clear();
@@ -62,8 +65,8 @@ threeDPoissonDist::threeDPoissonDist(float_t sz, float_t min, uint32_t mpts, con
 
 threeDPoissonDist::~threeDPoissonDist()
 {
-  if(nullptr != m_grid)
-    delete[] m_grid;
+  //if(nullptr != m_grid)
+  //  delete[] m_grid;
 }
 
 
@@ -261,8 +264,6 @@ bool threeDPoissonDist::generatePoints()
   //double minZ = m_minCoord.z < 0 ? m_minCoord.z + 0.5 * m_gridSize.z : m_minCoord.z - 0.5 * m_gridSize.z;
   //double maxZ = m_maxCoord.z < 0 ? m_maxCoord.z + 0.5 * m_gridSize.z : m_maxCoord.z - 0.5 * m_gridSize.z;
   //                                                                                
-
-
   //std::cout << "top front left corner    (  0):" << pointToGridRef(struct point3d(minX, maxY, maxZ)) << std::endl;
   //std::cout << "top rear left corner     (900):" << pointToGridRef(struct point3d(minX, minY, maxZ)) << std::endl;
   //std::cout << "top rear right corner    (909):" << pointToGridRef(struct point3d(maxX, minY, maxZ)) << std::endl;
@@ -287,8 +288,20 @@ bool threeDPoissonDist::generatePoints()
   m_working.push_back(pt);
   updateGrid(pt);
 
-  while((m_working.size() != 0) && (m_pts.size() < m_maxPts))
+  //while((m_working.size() != 0) && (m_pts.size() < m_maxPts))
+  while(m_working.size() != 0)
   {
+    if (m_pts.size() > 0 && m_pts.size() % 200 == 0)
+    {
+      QString strStatus = QString("calculating location of %1 stars").arg(m_pts.size());
+      CLogger::getInstance()->outMsg(0, CLogger::level::NOTICE, "%s", strStatus.toStdString().c_str());
+      
+      //m_statusbar->showMessage(strStatus);
+      //QEventLoop   evtLoop(this);
+      //evtLoop.processEvents(QEventLoop::ExcludeUserInputEvents);
+      //CLogger::getInstance()->outMsg(0, CLogger::level::NOTICE, "generated %d/%d locations", m_pts.size(), m_maxPts);
+    }
+
     std::uniform_int_distribution<size_t>  intDist(0, m_working.size() - 1);
 
     size_t workingIdx = intDist(m_gen);                         // grab a random point from m_working
@@ -301,17 +314,16 @@ bool threeDPoissonDist::generatePoints()
       double_t phi = azimutalDist(m_gen);
       double_t radius = radiusDist(m_gen);
 
-      struct point3d trialPt({ m_grid[workingIdx].pt.x + radius * std::sin(theta) * std::cos(phi),
-                               m_grid[workingIdx].pt.y + radius * std::sin(theta) * std::sin(phi),
-                               m_grid[workingIdx].pt.z + radius * std::cos(theta) });
+      struct point3d trialPt({ m_working[workingIdx].x + radius * std::sin(theta) * std::cos(phi),
+                               m_working[workingIdx].y + radius * std::sin(theta) * std::sin(phi),
+                               m_working[workingIdx].z + radius * std::cos(theta) });
 
       // TODO : if point is in empty cell, check for validity
-      if (!m_grid[pointToGridRef(trialPt)].occupied)
+      int32_t gridIdx = pointToGridRef(trialPt);
+      if (gridIdx != -1 && !m_grid[gridIdx].occupied)
       {
         if ((placed = isValid(trialPt)))
         {
-          //m_grid[pointToGridRef(trialPt)].occupied = true;
-          //m_grid[pointToGridRef(trialPt)].pt = trialPt;
           updateGrid(trialPt);
           m_pts.push_back(trialPt);
           m_working.push_back(trialPt);
@@ -319,21 +331,24 @@ bool threeDPoissonDist::generatePoints()
         }
         else
         {
+          tries++;
           continue;
         }
       }
       else
       {
+        tries++;
         continue;
       }
     }                                           // keep trying while tries < max tries
 
     if (!placed && tries > m_maxAttempts)       // failed to place a nw point, remove point from working set 
     {
-      //m_working.erase(m_working.at(workingIdx));
+      m_working.erase(m_working.begin() + workingIdx);
     }
   }                                             // iterate while m_pts.size less than max points and m_working not empty
 
+  CLogger::getInstance()->outMsg(0, CLogger::level::NOTICE, "generation loop finished, have %d/%d locations", m_pts.size(), m_maxPts);
   if (m_pts.size() == m_maxPts) ret = true;
 
   return ret;
@@ -363,15 +378,15 @@ bool threeDPoissonDist::isValid(const struct point3d& pt)
   // convert a cartesian coordinate (x,y,z) into a grid reference (row, col, page)
   indexToIndices(pointToGridRef(pt), trgtRow, trgtCol, trgtPag);
 
-  for (int32_t row = trgtRow - 5; (ret && row < trgtRow + 5) ; trgtRow++)
+  for (int32_t row = trgtRow - 5; (ret && row < trgtRow + 5) ; row++)
   {
     if ((row < 0) || (row > m_cellsPerDimension - 1)) continue;
 
-    for (int32_t col = trgtCol - 5; (ret && row < trgtCol + 5); trgtCol++)
+    for (int32_t col = trgtCol - 5; (ret && col < trgtCol + 5); col++)
     {
       if ((col < 0) || (col > m_cellsPerDimension - 1)) continue;
 
-      for (int32_t pag = trgtPag - 5; (ret && row < trgtPag + 5); trgtPag++)
+      for (int32_t pag = trgtPag - 5; (ret && pag < trgtPag + 5); pag++)
       {
 
         if (((pag < 0) || (pag > m_cellsPerDimension - 1))) continue;

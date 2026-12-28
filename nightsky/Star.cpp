@@ -70,19 +70,19 @@ void CStar::draw(CProjection* pproj, CDxfFileWrite* pdxffile)
 
     double radius = 10.0;
 
-    if (m_lum <= 0.001)
+    if (m_effLum <= 0.001)
         radius = radius * scale[0];
-    else if (m_lum <= 0.01)
+    else if (m_effLum <= 0.01)
         radius = radius * scale[1];
-    else if (m_lum <= 0.1)
+    else if (m_effLum <= 0.1)
         radius = radius * scale[2];
-    else if (m_lum <= 1.00)
+    else if (m_effLum <= 1.00)
         radius = radius * scale[3];
-    else if (m_lum <= 10.00)
+    else if (m_effLum <= 10.00)
         radius = radius * scale[4];
-    else if (m_lum <= 100)
+    else if (m_effLum <= 100)
         radius = radius * scale[5];
-    else if (m_lum <= 1000)
+    else if (m_effLum <= 1000)
         radius = radius * scale[6];
     else
         radius = radius * scale[7];
@@ -101,6 +101,7 @@ void CStar::draw(CProjection* pproj, QGraphicsScene* pscene)
 
     std::pair<int, int>  loc = pproj->convert(lat(), lon());                // x,y coordinates of center point.
 
+    std::cout << "effective Luminosity: " << m_effLum << std::endl;
     // set brush color based on type...
     switch (m_type)
     {
@@ -132,12 +133,36 @@ void CStar::draw(CProjection* pproj, QGraphicsScene* pscene)
     brush.setColor(*pColor);
     pen.setColor(*pColor);
 
+    /*
+    for effective luminosity
+     - take log of effLum
+     - bin them this way:
+      min                  max               count
+     -1.02	             -0.15951263633757	   485
+     -0.15951263633757	  0.700974727324859	  2066
+      0.700974727324859	  1.56146209098729	   906
+      1.56146209098729	  2.42194945464972	   559
+      2.42194945464972	  3.28243681831215	   246
+      3.28243681831215	  4.14292418197458	    35
+      4.14292418197458	  5.00341154563701	     8
+      5.00341154563701	  5.86389890929944 	     3
+      5.86389890929944	  6.72438627296187	     3
+      6.72438627296187	  7.5848736366243	       2
+
+
+
+
+    
+    
+    
+    */
+
     float fScale;
-    if (m_lum < 0.01) fScale = 0.25;
-    else if (m_lum < 0.10) fScale = 0.50;
-    else if (m_lum < 1.0) fScale = 0.75;
-    else if (m_lum < 5.0) fScale = 1.0;
-    else if (m_lum < 10.0) fScale = 1.5;
+    if (m_effLum < 0.01) fScale = 0.25;
+    else if (m_effLum < 0.10) fScale = 0.50;
+    else if (m_effLum < 1.0) fScale = 0.75;
+    else if (m_effLum < 5.0) fScale = 1.0;
+    else if (m_effLum < 10.0) fScale = 1.5;
     else fScale = 2.0;
 
 

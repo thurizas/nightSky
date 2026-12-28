@@ -8,7 +8,6 @@
 #include <QApplication>
 #include <QButtonGroup>
 #include <QHeaderView>
-#include <QMainWindow>
 #include <QMenuBar>
 #include <QStatusBar>
 #include <QWidget>
@@ -101,6 +100,7 @@ public:
     int     getProjRadius() { return m_nProjRadius; }
     float   getStellarDensity() { return m_fDensity; }
     float   getSimRadius() { return  m_fRadius; } 
+    float   getMinSep() { return m_fMinSep; }
     float   getSemimajor() { return m_semiMajor; }
     float   getEccn() { return m_eccentricty; }
     float   getInc() { return m_inclination; }
@@ -147,9 +147,7 @@ private:
     int  checkSave();
     void initInterface();
     void genStarLocs();
-    void genStarProps(CStar*);  
-    //void debugStarLocs();
-    //void cleanStarLocs();
+    void genStarProps(CStar*); 
     void populateList();
     void drawStarField();
 
@@ -164,6 +162,7 @@ private:
     int            m_nCntStarts;     // set number of star to generate, default is 1000
     float          m_fDensity;       // stellar density, default is 0.130262 star per cubic parsec (3.26 cubic light years)
     float          m_fRadius;        // radius to simulate stars in, default is 20 parsecs
+    float          m_fMinSep;        // minimum interstellar separation in light years
     float          m_semiMajor;      // planetary semi major axis, in AU
     float          m_eccentricty;    // planetary eccentricity
     float          m_inclination;    // plaetary orbit inclination, in degrees
@@ -188,8 +187,6 @@ private:
     QAction*        m_pView3D;
     QAction*        m_pViewStars;
     QAction*        m_pViewPrefs;
-
-    QAction*        m_pDebugLumDist;
 
     QAction*        m_pHelpHelp;
     QAction*        m_pHelpAbout;

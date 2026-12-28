@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cmath>
 
-static const double_t PI     = 3.14159265359;
+static const double_t PI     = 3.141592653589793238463;
 static const double_t HALFPI = 1.57079632679;
 static const double_t sqrt3  = 1.73205080756;
 static const double_t RAD2DEG = 180.0 / PI;
@@ -12,6 +12,8 @@ static const double_t DEG2RAD = PI / 180.0;
 static const double_t EPISILON = 2E-5;
 static const double_t CNTSLICES = 13;   // todo: change these to 12
 static const double_t CNTSEGMENTS = 13;
+
+static const double_t TSOL = 5777;         // temperature of sun in kelvin
 
 static const double_t PC2LY = 3.26156;     // one parsec (pc) = 3.26156 light years (ly)
 

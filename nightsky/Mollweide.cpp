@@ -5,6 +5,8 @@
 #include <QGraphicsScene>
 #include <QPainterPath>
 
+#include <iostream>
+
 
 /* converts from latitude and longitude to x- and y- coordinates via the following 
  * equations:
@@ -28,7 +30,7 @@
  *              t_{n+1} = t_n - ((2*t_n + sin(2*t_n) - pi*sin(lat))/(2 + 2*cos(2*t_n)))
  *
  */
-CMollweide::CMollweide(float r ) : m_fRadius(r), m_fCoeff(r*sqrt(2.0))
+CMollweide::CMollweide(double_t r ) : m_fRadius(r), m_fCoeff(r*sqrt(2.0))
 {
 }
 
@@ -39,40 +41,39 @@ CMollweide::~CMollweide(void)
 
 
 /* precondition : expect lat and lon to be passed in as radians */
-std::pair<int, int> CMollweide::convert(float lat, float lon)
+std::pair<int, int> CMollweide::convert(double_t lat, double_t lon)
 {
-    float theta;                                                         // solution to auxillary equation....
+  double_t theta;
 
-    if((fabs(lat - PI/2) < EPISILON) || (fabs(PI/2 + lat) < EPISILON))    // base case for auxillary equation
-    { 
-        theta = lat;
-    }
-    else
-    {
-        theta = solveAux(lat, lat);              // iterate on auxillary equation
-    }
+  if((fabs(lat - PI/2) < 1E-7) || (fabs(PI/2 + lat) < 1E-7))    // base case for auxillary equation
+  { 
+    theta = lat;
+  }
+  else
+  {
+    theta = solveAux(lat, lat);              // iterate on auxillary equation
+  }
 
-    float x = 2*m_fCoeff * lon * cos(theta) / PI;
-    float y = m_fCoeff * sin(theta);
+  double_t x = 2*m_fCoeff * lon * cos(theta) / PI;
+  double_t y = m_fCoeff * sin(theta);
 
-
-     return std::pair<int, int>(x,y);
+  return std::pair<int, int>(static_cast<int>(std::lround(x)),static_cast<int>(std::lround(y)));
  }
 
 
 
-float CMollweide::solveAux(float lat_r, float guess)
+double_t CMollweide::solveAux(double_t lat_r, double_t guess)
 {
-    float newguess;
+  double_t newguess;
 
-    newguess = guess - ((2*guess + sin(2*guess) - PI*sin(lat_r))/(2 + 2*cos(2*guess)));
+  newguess = guess - ((2*guess + sin(2*guess) - PI*sin(lat_r))/(2 + 2*cos(2*guess)));
 
-    if(fabs(guess - newguess) <= 200*EPISILON)
-    {
-        return newguess;
-    }
-    else
-        return solveAux(lat_r, newguess);
+  if(fabs(guess - newguess) <= 1E-10)
+  {
+    return newguess;
+  }
+  else
+    return solveAux(lat_r, newguess);
 }
 
 

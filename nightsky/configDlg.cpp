@@ -156,6 +156,20 @@ void configDlg::setupUI()
     label12->setText("stars/pc^3");
     label12->setFont(font);
 
+    QLabel* label27 = new  QLabel();
+    label27->setObjectName(QString("label27"));
+    label27->setText("Minimum interstellar separation:");
+    label27->setFont(font);
+
+    m_txtMinSep = new QLineEdit();
+    m_txtMinSep->setObjectName(QString("m_txtMinSep"));
+    m_txtMinSep->setFont(font);
+
+    QLabel* label28 = new QLabel();
+    label28->setObjectName(QString("label28"));
+    label28->setText("ly");
+    label28->setFont(font);
+
     QLabel* label9 = new QLabel();
     label9->setObjectName(QString("label9"));
     label9->setText("Radius of Space:");
@@ -326,43 +340,47 @@ void configDlg::setupUI()
     gridLayout->addWidget(m_txtDensity, 6, 1);
     gridLayout->addWidget(label12, 6, 2);
 
-    gridLayout->addWidget(label9, 7, 0);
-    gridLayout->addWidget(m_txtRadius, 7, 1);
-    gridLayout->addWidget(label13, 7, 2);
+    gridLayout->addWidget(label27, 7, 0);
+    gridLayout->addWidget(m_txtMinSep, 7, 1);
+    gridLayout->addWidget(label28, 7, 2);
 
-    gridLayout->addWidget(label7, 8, 0);
-    gridLayout->addWidget(m_txtStarCnt, 8, 1);
-    gridLayout->addWidget(label14, 8, 2);
+    gridLayout->addWidget(label9, 8, 0);
+    gridLayout->addWidget(m_txtRadius, 8, 1);
+    gridLayout->addWidget(label13, 8, 2);
+
+    gridLayout->addWidget(label7, 9, 0);
+    gridLayout->addWidget(m_txtStarCnt, 9, 1);
+    gridLayout->addWidget(label14, 9, 2);
 
     // set up third section -- planetary orbit parameters
-    gridLayout->addWidget(label1, 9, 0);
-    gridLayout->addWidget(line1, 9, 1,1,2);
+    gridLayout->addWidget(label1, 10, 0);
+    gridLayout->addWidget(line1, 10, 1,1,2);
 
-    gridLayout->addWidget(label15, 10, 0);
-    gridLayout->addWidget(m_txtSemimajor, 10, 1);
-    gridLayout->addWidget(label20, 10, 2);
+    gridLayout->addWidget(label15, 11, 0);
+    gridLayout->addWidget(m_txtSemimajor, 11, 1);
+    gridLayout->addWidget(label20, 11, 2);
 
-    gridLayout->addWidget(label16, 11, 0);
-    gridLayout->addWidget(m_txtEccentricity, 11, 1);
-    gridLayout->addWidget(label21, 11, 2);
+    gridLayout->addWidget(label16, 12, 0);
+    gridLayout->addWidget(m_txtEccentricity, 12, 1);
+    gridLayout->addWidget(label21, 12, 2);
 
-    gridLayout->addWidget(label25, 12, 0);
-    gridLayout->addWidget(m_txtinc, 12, 1);
-    gridLayout->addWidget(label26, 12, 2);
+    gridLayout->addWidget(label25, 13, 0);
+    gridLayout->addWidget(m_txtinc, 13, 1);
+    gridLayout->addWidget(label26, 13, 2);
 
-    gridLayout->addWidget(label17, 13, 0);
-    gridLayout->addWidget(m_txtraan, 13, 1);
-    gridLayout->addWidget(label22, 13, 2);
+    gridLayout->addWidget(label17, 14, 0);
+    gridLayout->addWidget(m_txtraan, 14, 1);
+    gridLayout->addWidget(label22, 14, 2);
 
-    gridLayout->addWidget(label18, 14, 0);
-    gridLayout->addWidget(m_txtArgPerapsis, 14, 1);
-    gridLayout->addWidget(label23, 14, 2);
+    gridLayout->addWidget(label18, 15, 0);
+    gridLayout->addWidget(m_txtArgPerapsis, 15, 1);
+    gridLayout->addWidget(label23, 15, 2);
 
-    gridLayout->addWidget(label19, 15, 0);
-    gridLayout->addWidget(m_txtObliquity, 15, 1);
-    gridLayout->addWidget(label24, 15, 2);
+    gridLayout->addWidget(label19, 16, 0);
+    gridLayout->addWidget(m_txtObliquity, 16, 1);
+    gridLayout->addWidget(label24, 16, 2);
 
-    gridLayout->addLayout(hboxLayout, 16, 0, 1, 3);
+    gridLayout->addLayout(hboxLayout, 17, 0, 1, 3);
 
     // set up signals/slots....
     QObject::connect(m_btnAccept, SIGNAL(clicked()), this, SLOT(onAccept()));
@@ -397,6 +415,7 @@ void configDlg::updateValues()
     m_txtProjRadius->setText(QString("%1").arg(reinterpret_cast<nightSky*>(m_pParent)->getProjRadius()));
     m_txtDensity->setText(QString("%1").arg(reinterpret_cast<nightSky*>(m_pParent)->getStellarDensity()));
     m_txtRadius->setText(QString("%1").arg(reinterpret_cast<nightSky*>(m_pParent)->getSimRadius()));
+    m_txtMinSep->setText(QString("%1").arg(reinterpret_cast<nightSky*>(m_pParent)->getMinSep()));
     m_txtStarCnt->setText(QString("%1").arg(m_cntStars));
 
     m_txtSemimajor->setText(QString("%1").arg(reinterpret_cast<nightSky*>(m_pParent)->getSemimajor()));
@@ -475,6 +494,7 @@ void configDlg::onAccept()
     m_nProjRadius = m_txtProjRadius->text().toInt();
     m_fRadius = m_txtRadius->text().toFloat();
     m_fDensity = m_txtDensity->text().toFloat();
+    m_fMinSep = m_txtMinSep->text().toFloat();
     m_cntStars = m_txtStarCnt->text().toInt();
     m_semimajor = m_txtSemimajor->text().toFloat();
     m_eccentricity = m_txtEccentricity->text().toFloat();

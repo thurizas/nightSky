@@ -25,7 +25,6 @@
  * 
  * return    : nothing
  ***********************************************************************************************************************/
-//CGrid::CGrid(void)
 CGrid::CGrid(int cntSlices, int cntSegments) : m_cntSlices(cntSlices), m_cntSegments(cntSegments)
 {
     int deltaLat = (180 / (cntSlices));               // 180 : total range for latitude values 
