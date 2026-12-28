@@ -6,7 +6,6 @@
 #include "common.h"
 #include "CadLib.h"                       // for dxf export support
 #include "Projection.h"
-#include "evDist.h"
 
 #include <map> 
 #include <QGraphicsScene>
@@ -92,7 +91,36 @@ void CStar::draw(CProjection* pproj, CDxfFileWrite* pdxffile)
 }
 
 
-
+/**********************************************************************************************************************
+ * Function: draw()
+ *
+ * Abstract: This function takes care of drawing a single star on the output device.  In this function we modify the 
+ *           color of the visual (see the colors define in in this file) as well as the size of the object.  We draw
+ *           each star as an ellipse object (with a square bounding box), and base the size of on logarithm of the 
+ *           effective luminosity.  The value ofthe log is bucketed into ten bins:
+ *
+ *                  min       max    count   factor
+ *                 -1.02	 -0.159     485     0.25
+ *                 -0.159   0.700    2066     0.50
+ *                  0.700 	1.561     906     0.75
+ *                  1.561   2.421     559     1.00
+ *                  2.421   3.282     246     1.25
+ *                  3.282   4.142      35     1.50
+ *                  4.142   5.003       8     1.75
+ *                  5.003   5.863       3     2.00
+ *                  5.863   6.724       3     2.50
+ *                  6.724   7.584       2     3.00
+ * 
+ *           The factor is how much we scale the bounding box defining the ellipse objec
+ *
+ * Input   : CProjection* -- [in] pointer to the projection being used pproj
+             QGraphicsScene* -- [in] pointer to the output surface, in this case a QGraphicScene object
+ *
+ * Returns : void
+ *
+ * Written : GKHuber Nov 2021 
+ * Modified: Dec 2026 (gkhuber) update to use effective luminosity, modified scaling factor for aesthetic reasons 
+ **********************************************************************************************************************/
 void CStar::draw(CProjection* pproj, QGraphicsScene* pscene)
 {
     QPen    pen(Qt::white, 1, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
@@ -101,7 +129,6 @@ void CStar::draw(CProjection* pproj, QGraphicsScene* pscene)
 
     std::pair<int, int>  loc = pproj->convert(lat(), lon());                // x,y coordinates of center point.
 
-    std::cout << "effective Luminosity: " << m_effLum << std::endl;
     // set brush color based on type...
     switch (m_type)
     {
@@ -133,43 +160,22 @@ void CStar::draw(CProjection* pproj, QGraphicsScene* pscene)
     brush.setColor(*pColor);
     pen.setColor(*pColor);
 
-    /*
-    for effective luminosity
-     - take log of effLum
-     - bin them this way:
-      min                  max               count
-     -1.02	             -0.15951263633757	   485
-     -0.15951263633757	  0.700974727324859	  2066
-      0.700974727324859	  1.56146209098729	   906
-      1.56146209098729	  2.42194945464972	   559
-      2.42194945464972	  3.28243681831215	   246
-      3.28243681831215	  4.14292418197458	    35
-      4.14292418197458	  5.00341154563701	     8
-      5.00341154563701	  5.86389890929944 	     3
-      5.86389890929944	  6.72438627296187	     3
-      6.72438627296187	  7.5848736366243	       2
-
-
-
-
-    
-    
-    
-    */
+    double_t llum = std::log(m_effLum);
 
     float fScale;
-    if (m_effLum < 0.01) fScale = 0.25;
-    else if (m_effLum < 0.10) fScale = 0.50;
-    else if (m_effLum < 1.0) fScale = 0.75;
-    else if (m_effLum < 5.0) fScale = 1.0;
-    else if (m_effLum < 10.0) fScale = 1.5;
-    else fScale = 2.0;
-
+    if (llum <= -0.16) fScale = 0.25;
+    else if ((-0.16 < llum) && (llum <= 0.70)) fScale = 0.50;
+    else if ((0.70 < llum) && (llum <= 1.56)) fScale = 0.75;
+    else if ((1.56 < llum) && (llum <= 2.42)) fScale = 1.00;
+    else if ((2.42 < llum) && (llum <= 3.28)) fScale = 1.25;
+    else if ((3.28 < llum) && (llum <= 4.14)) fScale = 1.50;
+    else if ((4.14 < llum) && (llum <= 5.00)) fScale = 1.75;
+    else if ((5.00 < llum) && (llum <= 5.86)) fScale = 2.00;
+    else if ((5.86 < llum) && (llum <= 6.72)) fScale = 2.50;
+    else if (6.72 < llum) fScale = 3.0;
 
     QPointF tl(-0.5*fScale + loc.first, 0.5 * fScale + loc.second);                                // top left of unit square
     QPointF br(0.5 * fScale + loc.first, -0.5 * fScale + loc.second);                              // bottom right of unit square
-
-
 
     QRectF   rect(tl, br);
     pscene->addEllipse(rect,pen, brush);

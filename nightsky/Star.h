@@ -1,5 +1,4 @@
 #pragma once
-#include "evDist.h"
 
 #include <iostream>
 #include <ostream>
@@ -24,33 +23,33 @@ public:
     double_t    Z() {return m_z;}
 
     double_t   dist() { return m_dist; }
-    void dist(double_t d) { m_dist = d; }
+    void       dist(double_t d) { m_dist = d; }
     double_t   lat() { return m_lat; }
-    void lat(double_t l) { m_lat = l; }
+    void       lat(double_t l) { m_lat = l; }
     double     lon() { return m_lon; }
-    void lon(double_t l) { m_lon = l; }
+    void       lon(double_t l) { m_lon = l; }
 
 
     double_t  mass() const {return m_mass;}
-    void mass(double_t m) { m_mass = m; }
+    void      mass(double_t m) { m_mass = m; }
     double_t  lum() const  {return m_lum;}
-    void lum(double_t l) { m_lum = l; }
+    void      lum(double_t l) { m_lum = l; }
     double_t  temp() const {return m_temp;}
-    void temp(double_t t) { m_temp = t; }
+    void      temp(double_t t) { m_temp = t; }
     double_t  radius() const  {return m_radius;}
-    void radius(double_t r) { m_radius = r; }
+    void      radius(double_t r) { m_radius = r; }
     double_t  effLum() const { return m_effLum; }
-    void effLum(double_t l) { m_effLum = l; }
-    int  type() const  {return m_type;}
-    void type(int t) { m_type = t; }
+    void      effLum(double_t l) { m_effLum = l; }
+    int       type() const  {return m_type;}
+    void      type(int t) { m_type = t; }
 
-    void    draw(CProjection* pproj, CDxfFileWrite* pdxffile);
-    void    draw(CProjection* pproj, QGraphicsScene*);
-
-    void    serialize(int, std::ofstream*);
+    void      draw(CProjection* pproj, CDxfFileWrite* pdxffile);
+    void      draw(CProjection* pproj, QGraphicsScene*);
+       
+    void      serialize(int, std::ofstream*);
 
 private:
-  double_t   m_x;
+  double_t   m_x;      // cartesian coordinates of star
   double_t   m_y;
   double_t   m_z;
     

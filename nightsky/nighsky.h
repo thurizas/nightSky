@@ -13,20 +13,18 @@
 #include <QWidget>
 #include <QGraphicsScene>
 
+#include <random>
+
 #include "starView.h"
 #include "Projection.h"
-#include "3DDisplay.h"
-#include "evDist.h"
 #include "starsDlg.h"
 #include "helpDlg.h"
-
 
 class QTableWidget;
 class CProjection;
 class QResizeEvent;
 class CGrid;
 class CStar;
-
 
 /*
  *
@@ -80,7 +78,6 @@ class CStar;
  *   Temperature, T = (L/R^2)^{0.25}
  */
 
-
 class nightSky : public QMainWindow
 {
     Q_OBJECT
@@ -108,6 +105,8 @@ public:
     float   getPerapsis() { return m_argPeriapsis; }
     float   getObliquity() { return m_obliquity; }
 
+    QStatusBar* statusBar() { return m_statusbar; }
+
     std::vector<CStar*>* getStarData() { return &m_vecStars; }
 
 signals:
@@ -130,7 +129,6 @@ private slots:
     void onCenter();
     void onViewRedraw();
     void onViewStars();
-    
     void onHelp();
     void onAbout();
 
@@ -194,11 +192,9 @@ private:
     // ui components
     QMenuBar*       m_menubar;
     QStatusBar*     m_statusbar;
-    //QGraphicsView*  m_canvas;
     starView*       m_canvas;
     helpDlg*        m_pHelp;
     starsDlg*       m_pStars;
-    //C3DDisplay*     m_p3Dview;
 
     // variables for state....
     std::mt19937         m_gen;

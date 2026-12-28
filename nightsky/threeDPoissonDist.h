@@ -46,12 +46,12 @@ struct cell
 	struct point3d pt = { NAN, NAN, NAN };
 };
 
-
+class QWidget;
 
 class threeDPoissonDist
 {
 public:
-  threeDPoissonDist(float_t, float_t, uint32_t, const std::mt19937&);
+  threeDPoissonDist(float_t, float_t, uint32_t, const std::mt19937&, QWidget*);
 	~threeDPoissonDist();
 
 	void setMaxAttempts(uint32_t max) { m_maxAttempts = max; }
@@ -70,11 +70,11 @@ private:
 	int32_t        m_maxAttempts = 30;
 	int32_t        m_cellsPerDimension;
 	size_t         m_nbrCells;
+	QWidget*       m_parent;
 
-	//struct cell*         m_grid = nullptr;
 	std::vector<struct cell> m_grid;
-	std::vector<point3d> m_pts;
-	std::vector<point3d> m_working;
+	std::vector<point3d>     m_pts;
+	std::vector<point3d>     m_working;
 
 	bool generatePoints();
 

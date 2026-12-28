@@ -73,7 +73,7 @@ int main(int argc, char *argv[])
     
   QApplication a(argc, argv);
   
-  CLogger::getInstance()->setLevel(CLogger::level::INFO);                      
+  CLogger::getInstance()->setLevel(dbgLevel);                      
   CLogger::getInstance()->regOutDevice(cmdLine, cmdColorOut);
   CLogger::getInstance()->outMsg(cmdLine, CLogger::level::INFO, "Logging engine initialized");
 

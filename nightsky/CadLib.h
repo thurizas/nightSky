@@ -20,7 +20,7 @@
 
 //#include <atlstr.h>
 
-#include "stdafx.h"
+//#include "stdafx.h"
 #include "DXFDef.h"
 #include "DrawingDef.h"
 
@@ -29,7 +29,7 @@ class CDxfFileWrite
 {
 public:
 	// Initialization & UnInitialization
-	CDxfFileWrite();
+	CDxfFileWrite(const char*);
 	~CDxfFileWrite();
 
 	// Construction & Destruction

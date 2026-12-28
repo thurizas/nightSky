@@ -11,7 +11,7 @@
 |  CadLib.h: The interface for CadIO.dll                              |
 \*-------------------------------------------------------------------*/
 
-#include "stdafx.h"
+//#include "stdafx.h"
 #include "CadLib.h"
 
 #ifdef _DEBUG
@@ -32,14 +32,14 @@ static char THIS_FILE[] = __FILE__;
  ********************************************************************/
 
 // Initialization & UnInitialization -------------------------------
-CDxfFileWrite::CDxfFileWrite()
+CDxfFileWrite::CDxfFileWrite(const char* path)
 {
 	bool result;
 
 	isLibraryLoaded = true;
 
 	// load CadIO.dll
-	hinstCadIO = LoadLibraryA( "CadIO.dll" );
+	hinstCadIO = LoadLibraryA(path);            // "CadIO.dll"
 	if( !hinstCadIO )
 	{
 		// Cannot load CadIO.dll

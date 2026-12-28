@@ -5,7 +5,7 @@
 #include <cmath>
 
 static const double_t PI     = 3.141592653589793238463;
-static const double_t HALFPI = 1.57079632679;
+static const double_t HALFPI = 1.570796326794896619231;
 static const double_t sqrt3  = 1.73205080756;
 static const double_t RAD2DEG = 180.0 / PI;
 static const double_t DEG2RAD = PI / 180.0;

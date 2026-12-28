@@ -1,3 +1,4 @@
+#include "nighsky.h"
 #include "threeDPoissonDist.h"
 #include "constants.h"
 #include "common.h"
@@ -31,7 +32,7 @@
  *
  * Written : () 
  *********************************************************************************************************************/
-threeDPoissonDist::threeDPoissonDist(float_t sz, float_t min, uint32_t mpts, const std::mt19937& gen) : m_modelSize(sz), m_minDistance(min), m_maxPts(mpts), m_gen(gen)
+threeDPoissonDist::threeDPoissonDist(float_t sz, float_t min, uint32_t mpts, const std::mt19937& gen, QWidget* p) : m_modelSize(sz), m_minDistance(min), m_maxPts(mpts), m_gen(gen), m_parent(p)
 {
  double_t size = 2 * m_modelSize * PC2LY;                                     // size of model space in ly
   double_t gridSize = m_minDistance/sqrt3;                                     // grid size
@@ -65,8 +66,7 @@ threeDPoissonDist::threeDPoissonDist(float_t sz, float_t min, uint32_t mpts, con
 
 threeDPoissonDist::~threeDPoissonDist()
 {
-  //if(nullptr != m_grid)
-  //  delete[] m_grid;
+
 }
 
 
@@ -294,12 +294,11 @@ bool threeDPoissonDist::generatePoints()
     if (m_pts.size() > 0 && m_pts.size() % 200 == 0)
     {
       QString strStatus = QString("calculating location of %1 stars").arg(m_pts.size());
-      CLogger::getInstance()->outMsg(0, CLogger::level::NOTICE, "%s", strStatus.toStdString().c_str());
+      CLogger::getInstance()->outMsg(0, CLogger::level::DEBUG, "%s", strStatus.toStdString().c_str());
       
-      //m_statusbar->showMessage(strStatus);
-      //QEventLoop   evtLoop(this);
-      //evtLoop.processEvents(QEventLoop::ExcludeUserInputEvents);
-      //CLogger::getInstance()->outMsg(0, CLogger::level::NOTICE, "generated %d/%d locations", m_pts.size(), m_maxPts);
+      dynamic_cast<nightSky*>(m_parent)->statusBar()->showMessage(strStatus);
+      QEventLoop   evtLoop(dynamic_cast<nightSky*>(m_parent));
+      evtLoop.processEvents(QEventLoop::ExcludeUserInputEvents);
     }
 
     std::uniform_int_distribution<size_t>  intDist(0, m_working.size() - 1);

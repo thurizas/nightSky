@@ -7,6 +7,8 @@
 #include <QMessageBox>
 #include <QFileDialog>
 #include <QSettings>
+#include <QString>
+#include <QMessageBox>
 
 #include <iostream>
 #include <ostream>
@@ -72,15 +74,6 @@ nightSky::nightSky(int32_t seed, const std::string& confFile, QWidget *parent) :
   setupMenu();
   init();
 
-  //debugStarLocs();
-
-  //  srand (static_cast <unsigned> (time(0)));
-
-  //  m_dist = new CGEVDist(12.9183, 2.37793, -1.0);        // setup our extreme value distribution for lumonisity.
-
-   
-  //m_bDirty = false;
-  //m_b3DShown = false;
   m_fileName = "";
 }
 
@@ -210,9 +203,6 @@ void nightSky::setupMenu()
     viewMenu->addAction(m_pView3D);
     viewMenu->addSeparator();
     viewMenu->addAction(m_pViewPrefs);
-
-    //QMenu*  debugMenu = menuBar()->addMenu("Debug");
-    //debugMenu->addAction(m_pDebugLumDist);
     
     QMenu*  helpMenu = menuBar()->addMenu("&Help");
     helpMenu->addAction(m_pHelpAbout);
@@ -310,7 +300,6 @@ void nightSky::setupActions()
     connect(m_pHelpHelp, SIGNAL(triggered()), this, SLOT(onHelp()));
 
     m_pHelpAbout = new QAction("About", this);
-    //m_pHelpAbout->setShortcuts(QKeySequence::About);
     m_pHelpAbout->setStatusTip("Displays about and copyright information");
     connect(m_pHelpAbout, SIGNAL(triggered()), this, SLOT(onAbout()));
 }
@@ -626,15 +615,6 @@ void nightSky::onOpen()
                     rfile.seekg(offset, std::ios::beg);           // more to records stat
                 }
 
-                //for (int ndx = 0; ndx < cntStars; ndx++)
-                //{
-                //    struct star    temp;
-                //    rfile.read((char*)&temp, sizeof(struct star));
-                //    CStar* star = new CStar(temp.star_radius, temp.star_theta, temp.star_phi, temp.star_type, temp.star_mass, true);
-                //    m_vecStars.push_back(star);
-
-                //}
-
                 // populate all views.
                 populateList();
                 drawStarField();
@@ -842,132 +822,152 @@ void nightSky::onSaveAs()
 void nightSky::onExport()
 {
     BOOL             result = TRUE;
-    CDxfFileWrite    dxffile;                // TODO : pass in location of library, not hard code into constructor....
+    const char* path = R"(D:\GNUHome\Projects\GamingAids\done\nightSky\x64\Debug\CadIO.dll)";
+    CDxfFileWrite    dxffile(path);                // TODO : pass in location of library, not hard code into constructor....
 
     QString filters = "data exchange files (*.dxf);;CC2 files (*.fcw);;all files (*.*)";
     QString exportName = QFileDialog::getSaveFileName(this, "nightSky -- Export file name", "./", filters);
 
-    dxffile.Create(const_cast<char*>(exportName.toStdString().c_str()));
-
-    // (1) create the header section
-    dxffile.BeginSection(SEC_HEADER);
-    dxffile.EndSection();
-
-    // (2) create the tables section....
-    dxffile.BeginSection(SEC_TABLES);                                 // open tables section....
-    DXFSTYLE tstyle;
-    DXFLTYPE ltype;
-
-    dxffile.BeginTableType(TAB_LTYPE);                                      // LTYPE table type (line type)
-    ZeroMemory(&ltype, sizeof(ltype));                                          // Solid line.
-    strncpy(ltype.Name, "Continuous", strlen("Continuous"));                    // TODO : figure out how to change color
-    strncpy(ltype.DescriptiveText, "Solid Line", strlen("Solid Line"));
-    dxffile.AddLinetype(&ltype);
-    dxffile.EndTableType();                                                 // close LTYPE table type 
-
-    result &= dxffile.BeginTableType(TAB_LAYER);                            // LAYER table type  
-    result &= dxffile.AddLayer(const_cast<char*>("Grid"), 5, const_cast<char*>("Continuous"));
-    result &= dxffile.AddLayer(const_cast<char*>("Stars_1"), 5, const_cast<char*>("Continuous"));                     // luminosity < 0.001   {0, 0.001}
-    result &= dxffile.AddLayer(const_cast<char*>("Stars_2"), 5, const_cast<char*>("Continuous"));                     // luminosity < 0.01    {0.001, 0.010}
-    result &= dxffile.AddLayer(const_cast<char*>("Stars_3"), 5, const_cast<char*>("Continuous"));                     // luminosity < 0.10    {0.010, 0.100 }
-    result &= dxffile.AddLayer(const_cast<char*>("Stars_4"), 5, const_cast<char*>("Continuous"));                     // luminosity < 1.00    { 0.100, 1.00 }
-    result &= dxffile.AddLayer(const_cast<char*>("Stars_5"), 5, const_cast<char*>("Continuous"));                     // luminosity < 10.0    { 1.00, 10.0 }
-    result &= dxffile.AddLayer(const_cast<char*>("Stars_6"), 5, const_cast<char*>("Continuous"));                     // luminosity < 100.0   {10.0,100.0}
-    result &= dxffile.AddLayer(const_cast<char*>("Stars_7"), 5, const_cast<char*>("Continuous"));                     // luminosity < 1000.0  {100.0,1000.0}
-    result &= dxffile.AddLayer(const_cast<char*>("Stars_8"), 5, const_cast<char*>("Continuous"));                     // luminosity > 1000.0  {1000.0,100000}
-    result &= dxffile.AddLayer(const_cast<char*>("Dust"), 5, const_cast<char*>("Continuous"));
-    result &= dxffile.AddLayer(const_cast<char*>("Constallations"), 5, const_cast<char*>("Continuous"));
-    result &= dxffile.EndTableType();                                       // close LAYER table type  
-
-    dxffile.BeginTableType(TAB_STYLE);                                      // STYLE table type 
-    ZeroMemory(&tstyle, sizeof(tstyle));
-    //tstyle.Name = "Style1";
-    strncpy(tstyle.Name, "Style1", 512);
-    //tstyle.PrimaryFontFilename = "TIMES.TTF";
-    strncpy(tstyle.PrimaryFontFilename, "TIMES.TTF", 512);
-    tstyle.Height = 0.3;
-    tstyle.WidthFactor = 1;
-    dxffile.AddTextStyle(&tstyle);
-    dxffile.EndTableType();                                                 // close STYLE table type 
-
-    dxffile.BeginTableType(TAB_DIMSTYLE);                                   // DIMSTYLE table type 
-
-    dxffile.EndTableType();                                                 // close DIMSTYLE table type  
-    dxffile.EndSection();                                               // close TABLES section  
-
-    // (3) create the entities section....
-    dxffile.BeginSection(SEC_ENTITIES);                                 // Entities Section  
-
-    dxffile.SetCurrentLayer(const_cast<char*>("Grid"));                                    // adding the grid to the map
-    dxffile.SetCurrentColor(251);                                       // set color to light gray.
-     m_projection->drawGrid(m_pGrid, &dxffile);
-
-    dxffile.SetCurrentColor(255);                                       // set color to black
-    dxffile.SetCurrentTextStyle(const_cast<char*>("Style1"));
-    char      msg[MSG_LEN];
-    struct _lumInterval
+    if (exportName == "")
     {
-        double   min;
-        double   max;
-    } lumInt[] = { {0, 0.001}, {0.001, 0.010}, {0.010, 0.100 }, { 0.100, 1.00 }, { 1.00, 10.0 }, {10.0,100.0}, {100.0,1000.0}, {1000.0,100000} };
-
-    REALPOINT center = {0,0};
-    double      radius = 10.0;
-
-
-    for (int32_t ndx = 0; ndx < LUM_BINS; ndx++)
-    {
-        memset((void*)msg, '\0', MSG_LEN);
-        sprintf(msg, "Luminosity: %3.2f - %3.2f", lumInt[ndx].min, lumInt[ndx].max);
-        dxffile.Circle(center.x, center.y + VERT_SPACING * ndx, radius* scale[ndx]);
-        dxffile.Text(msg, center.x + TEXT_HOFFSET, center.y+ VERT_SPACING *ndx - TEXT_VOFFSET, TEXT_HEIGHT);
+      m_statusbar->showMessage(QString("export operation cancelled by user"));
+      return;
     }
 
-    dxffile.SetCurrentLayer(const_cast<char*>("Stars"));
-    dxffile.SetCurrentColor(2);
 
-    std::vector<CStar*>::iterator      iter = m_vecStars.begin();
-    int cntStars = m_vecStars.size();
-    int cnt = 1;
-    while(m_vecStars.end() != iter)
+    if (dxffile.Create(const_cast<char*>(exportName.toStdString().c_str())))
     {
-        if(cntStars > 300)
-        {
-            if((cnt != 0) && (cnt % 200))
-            {
-                QString strStatus = QString("exporting %1 / %2 stars (%3 %)").arg(cnt).arg(cntStars). arg((100*(cnt))/cntStars);
-                m_statusbar->showMessage(strStatus);
-            }
-        }
- 
-        // output based on brightness 0 - 16 stars_1 through stars_5
-        if ((*iter)->lum() <= 0.001)
-            dxffile.SetCurrentLayer(const_cast<char*>("stars_1"));
-        else if ((*iter)->lum() <= 0.01)
-            dxffile.SetCurrentLayer(const_cast<char*>("stars_2"));
-        else if ((*iter)->lum() <= 0.1)
-            dxffile.SetCurrentLayer(const_cast<char*>("stars_3"));
-        else if ((*iter)->lum() <= 1.00)
-            dxffile.SetCurrentLayer(const_cast<char*>("stars_4"));
-        else if ((*iter)->lum() <= 10.00)
-            dxffile.SetCurrentLayer(const_cast<char*>("stars_5"));
-        else if ((*iter)->lum() <= 100)
-            dxffile.SetCurrentLayer(const_cast<char*>("stars_6"));
-        else if ((*iter)->lum() <= 1000)
-            dxffile.SetCurrentLayer(const_cast<char*>("stars_7"));
-        else
-            dxffile.SetCurrentLayer(const_cast<char*>("stars_8"));
+      // (1) create the header section
+      dxffile.BeginSection(SEC_HEADER);
+      dxffile.EndSection();
+
+      // (2) create the tables section....
+      dxffile.BeginSection(SEC_TABLES);                                 // open tables section....
+      DXFSTYLE tstyle;
+      DXFLTYPE ltype;
+
+      dxffile.BeginTableType(TAB_LTYPE);                                      // LTYPE table type (line type)
+      ZeroMemory(&ltype, sizeof(ltype));                                          // Solid line.
+      strncpy(ltype.Name, "Continuous", strlen("Continuous"));                    // TODO : figure out how to change color
+      strncpy(ltype.DescriptiveText, "Solid Line", strlen("Solid Line"));
+      dxffile.AddLinetype(&ltype);
+      dxffile.EndTableType();                                                 // close LTYPE table type 
+
+      result &= dxffile.BeginTableType(TAB_LAYER);                            // LAYER table type  
+      result &= dxffile.AddLayer(const_cast<char*>("Grid"), 5, const_cast<char*>("Continuous"));
+      result &= dxffile.AddLayer(const_cast<char*>("Stars_1"), 5, const_cast<char*>("Continuous"));                     // luminosity < 0.001   {0, 0.001}
+      result &= dxffile.AddLayer(const_cast<char*>("Stars_2"), 5, const_cast<char*>("Continuous"));                     // luminosity < 0.01    {0.001, 0.010}
+      result &= dxffile.AddLayer(const_cast<char*>("Stars_3"), 5, const_cast<char*>("Continuous"));                     // luminosity < 0.10    {0.010, 0.100 }
+      result &= dxffile.AddLayer(const_cast<char*>("Stars_4"), 5, const_cast<char*>("Continuous"));                     // luminosity < 1.00    { 0.100, 1.00 }
+      result &= dxffile.AddLayer(const_cast<char*>("Stars_5"), 5, const_cast<char*>("Continuous"));                     // luminosity < 10.0    { 1.00, 10.0 }
+      result &= dxffile.AddLayer(const_cast<char*>("Stars_6"), 5, const_cast<char*>("Continuous"));                     // luminosity < 100.0   {10.0,100.0}
+      result &= dxffile.AddLayer(const_cast<char*>("Stars_7"), 5, const_cast<char*>("Continuous"));                     // luminosity < 1000.0  {100.0,1000.0}
+      result &= dxffile.AddLayer(const_cast<char*>("Stars_8"), 5, const_cast<char*>("Continuous"));                     // luminosity > 1000.0  {1000.0,100000}
+      result &= dxffile.AddLayer(const_cast<char*>("Dust"), 5, const_cast<char*>("Continuous"));
+      result &= dxffile.AddLayer(const_cast<char*>("Constallations"), 5, const_cast<char*>("Continuous"));
+      result &= dxffile.EndTableType();                                       // close LAYER table type  
+
+      dxffile.BeginTableType(TAB_STYLE);                                      // STYLE table type 
+      ZeroMemory(&tstyle, sizeof(tstyle));
+      //tstyle.Name = "Style1";
+      strncpy(tstyle.Name, "Style1", 512);
+      //tstyle.PrimaryFontFilename = "TIMES.TTF";
+      strncpy(tstyle.PrimaryFontFilename, "TIMES.TTF", 512);
+      tstyle.Height = 0.3;
+      tstyle.WidthFactor = 1;
+      dxffile.AddTextStyle(&tstyle);
+      dxffile.EndTableType();                                                 // close STYLE table type 
+
+      dxffile.BeginTableType(TAB_DIMSTYLE);                                   // DIMSTYLE table type 
+
+      dxffile.EndTableType();                                                 // close DIMSTYLE table type  
+      dxffile.EndSection();                                               // close TABLES section  
+
+      // (3) create the entities section....
+      dxffile.BeginSection(SEC_ENTITIES);                                 // Entities Section  
+
+      dxffile.SetCurrentLayer(const_cast<char*>("Grid"));                                    // adding the grid to the map
+      dxffile.SetCurrentColor(251);                                       // set color to light gray.
+       m_projection->drawGrid(m_pGrid, &dxffile);
+
+      dxffile.SetCurrentColor(255);                                       // set color to black
+      dxffile.SetCurrentTextStyle(const_cast<char*>("Style1"));
+      
+      char      msg[MSG_LEN];
+      struct _lumInterval
+      {
+          double   min;
+          double   max;
+      } lumInt[] = { {0, 0.001}, {0.001, 0.010}, {0.010, 0.100 }, { 0.100, 1.00 }, { 1.00, 10.0 }, {10.0,100.0}, {100.0,1000.0}, {1000.0,100000} };
+
+      REALPOINT center = {0,0};
+      double      radius = 10.0;
 
 
-        (*iter)->draw(m_projection, &dxffile);
+      for (int32_t ndx = 0; ndx < LUM_BINS; ndx++)
+      {
+          memset((void*)msg, '\0', MSG_LEN);
+          sprintf(msg, "Luminosity: %3.2f - %3.2f", lumInt[ndx].min, lumInt[ndx].max);
+          dxffile.Circle(center.x, center.y + VERT_SPACING * ndx, radius* scale[ndx]);
+          dxffile.Text(msg, center.x + TEXT_HOFFSET, center.y+ VERT_SPACING *ndx - TEXT_VOFFSET, TEXT_HEIGHT);
+      }
 
-        ++iter;
-        ++cnt;
+      dxffile.SetCurrentLayer(const_cast<char*>("Stars"));
+      dxffile.SetCurrentColor(2);
+
+      std::vector<CStar*>::iterator      iter = m_vecStars.begin();
+      int cntStars = m_vecStars.size();
+      int cnt = 1;
+      while(m_vecStars.end() != iter)
+      {
+          if(cntStars > 300)
+          {
+              if((cnt != 0) && (cnt % 200))
+              {
+                  QString strStatus = QString("exporting %1 / %2 stars (%3 %)").arg(cnt).arg(cntStars). arg((100*(cnt))/cntStars);
+                  m_statusbar->showMessage(strStatus);
+              }
+          }
+    
+          // output based on brightness 0 - 16 stars_1 through stars_5
+          if ((*iter)->lum() <= 0.001)
+              dxffile.SetCurrentLayer(const_cast<char*>("stars_1"));
+          else if ((*iter)->lum() <= 0.01)
+              dxffile.SetCurrentLayer(const_cast<char*>("stars_2"));
+          else if ((*iter)->lum() <= 0.1)
+              dxffile.SetCurrentLayer(const_cast<char*>("stars_3"));
+          else if ((*iter)->lum() <= 1.00)
+              dxffile.SetCurrentLayer(const_cast<char*>("stars_4"));
+          else if ((*iter)->lum() <= 10.00)
+              dxffile.SetCurrentLayer(const_cast<char*>("stars_5"));
+          else if ((*iter)->lum() <= 100)
+              dxffile.SetCurrentLayer(const_cast<char*>("stars_6"));
+          else if ((*iter)->lum() <= 1000)
+              dxffile.SetCurrentLayer(const_cast<char*>("stars_7"));
+          else
+              dxffile.SetCurrentLayer(const_cast<char*>("stars_8"));
+
+
+          (*iter)->draw(m_projection, &dxffile);
+
+          ++iter;
+          ++cnt;
+      }
+      dxffile.EndSection();                                    // close ENTITIES section ----------------------------------
+      dxffile.Close();
+
+      m_statusbar->showMessage(QString("finished exporting star map to %1").arg(exportName));
+
     }
-    dxffile.EndSection();                                    // close ENTITIES section ----------------------------------
-    dxffile.Close();
+    else
+    {
+      QString errMsg(QString("failed to create export file, error: %1").arg("?"));
 
-    m_statusbar->showMessage(QString("finished exporting star map to %1").arg(exportName));
+      QMessageBox::warning(this, "Export error", errMsg);
+      m_statusbar->showMessage(errMsg);
+
+
+    }
 }
 
 
@@ -1214,29 +1214,13 @@ void nightSky::onViewStars()
  *********************************************************************************************************************/
 void nightSky::onView3D()
 {
-    //if(m_p3Dview == nullptr)                // never instatiated the view yet...
-    //{
-    //    m_p3Dview = new C3DDisplay(nullptr);
-    //}
-
-    //if(!m_b3DShown)             // 3D dispaly not created yet.
-    //{
-    //    m_p3Dview->show();
-    //    m_b3DShown = true;
-    //}
-    //else
-    //{
-    //    m_p3Dview->hide();
-    //    m_b3DShown=false;
-    //}
-
     qDebug() << "in onView3D";
 }
 
 
 
  /*********************************************************************************************************************
-  * function  : onDispLum
+  * function  : genStarProps
   *
   * abstract  : converts a star location (x,y,z) from 3D-poisson sampling into an actual star.  We calculate the 
   *             following properties
@@ -1394,13 +1378,13 @@ void nightSky::onAbout()
   ********************************************************************************************************************/
 void nightSky::genStarLocs()
 {
-  double_t    simRadius = m_fRadius;                                             // simulation radius in parsecs
-  double_t    simVolume = 4 * PI * simRadius * simRadius * simRadius / 3;        // simulation volume cu parsecs
-  double_t    stellarDensity = 0.130262;                                         // stars per cu parsecs
-  double_t    cntStars = m_fDensity * simVolume;                                 // number of stars we want
-  double_t    minDistance = 5.61184;                 // 3.26;                    // want 16.16 cells per dimension
+  double_t    simRadius = m_fRadius;                                                  // simulation radius in parsecs
+  double_t    simVolume = 4 * PI * simRadius * simRadius * simRadius / 3;             // simulation volume cu parsecs
+  double_t    stellarDensity = 0.130262;                                              // stars per cu parsecs
+  double_t    cntStars = m_fDensity * simVolume;                                      // number of stars we want
+  double_t    minDistance = 5.61184;                 // 3.26;                         // want 16.16 cells per dimension
 
-  threeDPoissonDist dist(simRadius, minDistance, std::floor(cntStars), m_gen);   // generate the distribution of points
+  threeDPoissonDist dist(simRadius, minDistance, std::floor(cntStars), m_gen, this);  // generate the distribution of points
   std::vector<point3d> locs = dist.getPoints();
 
   if (locs.size() > 0)
@@ -1466,7 +1450,7 @@ void nightSky::drawStarField()
             if((cnt != 0) && (cnt % 200))
             {
                 QString strStatus = QString("calculating projection coordinates %1 / %2 stars (%3 %)").arg(cnt).arg(cntStars). arg((100*(cnt))/cntStars);
-                CLogger::getInstance()->outMsg(0, CLogger::level::NOTICE, "%s", strStatus.toStdString().c_str());
+                CLogger::getInstance()->outMsg(0, CLogger::level::DEBUG, "%s", strStatus.toStdString().c_str());
                 m_statusbar->showMessage(strStatus);
                 QEventLoop   evtLoop(this);
                 evtLoop.processEvents(QEventLoop::ExcludeUserInputEvents);           // let any queued events be processed
