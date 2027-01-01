@@ -1,5 +1,19 @@
 #pragma once
 
+/************************************************************************************************************
+ * class   : CGrid
+ *
+ * Abstract: This class maintains the gradicule for the map.  The corresponding (lat, lon) grid intersections
+ *           are converted to x,y coordiantes by the appropriate projection class and then plotted.
+ *
+ * inherits: none
+ *
+ * Funcions:
+ *
+ * Written : Dec 2021 (gkhuber)
+ ***********************************************************************************************************/
+
+
 #include "constants.h"
 
 #include <vector>

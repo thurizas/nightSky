@@ -9,6 +9,8 @@
 |                                                                     |
 |                                                                     |
 |  CadLib.h: The interface for CadIO.dll                              |
+|  modified: Dec2026 - added a parameter to the constructor to allow  |
+|            the path to CadIO.dll to be provided                     |
 \*-------------------------------------------------------------------*/
 
 #ifndef CADLIB_H

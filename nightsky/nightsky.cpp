@@ -32,6 +32,7 @@
 #include "starsDlg.h"
 #include "aboutDlg.h"
 #include "helpDlg.h"
+#include "ecliptic.h"
 
 const char* types[] = {"O", "B", "A", "F", "G", "K", "M"};
 
@@ -1389,6 +1390,7 @@ void nightSky::genStarLocs()
 
   if (locs.size() > 0)
   {
+    uint32_t cnt = 0;
     for (point3d pt : locs)
     {
       double_t dist2 = (simRadius * PC2LY) * (simRadius * PC2LY);                // simulation radius squared in ly^2
@@ -1399,6 +1401,18 @@ void nightSky::genStarLocs()
         genStarProps(pTemp);
         m_vecStars.push_back(pTemp);                                             //  push onto vector of stars
       }
+
+      if ((cnt != 0) && (cnt % 300 == 0))
+      {
+        QString msg = QString("calculating properties of %1/%2 stars (%3 percent)").arg(cnt).arg(locs.size()).arg(100 * cnt / locs.size());
+        m_statusbar->showMessage(msg);
+        QEventLoop   evtLoop(this);
+        evtLoop.processEvents(QEventLoop::ExcludeUserInputEvents);              // let any queued events be processed
+
+        CLogger::getInstance()->outMsg(0, CLogger::level::DEBUG, msg.toStdString().c_str());
+      }
+
+      cnt++;
     }
   }
 }
@@ -1463,6 +1477,10 @@ void nightSky::drawStarField()
         ++iter;
         ++cnt;
     }
+  
+    // values entered in degrees, convert to radians
+     ecliptic e(m_semiMajor, m_eccentricty, m_lonAscNode * DEG2RAD, m_inclination * DEG2RAD, m_argPeriapsis*DEG2RAD, m_obliquity*DEG2RAD, m_nProjRadius);
+    e.draw(m_projection, m_pScene);
 
     m_statusbar->showMessage(QString("done drawing star map"));
 }

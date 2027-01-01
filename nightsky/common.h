@@ -4,6 +4,12 @@
 #include <cstdint>
 #include <cmath>
 
+struct point2d
+{
+	double_t  lat;
+	double_t  lon;
+};
+
 struct point3d
 {
 	double_t   x;
@@ -11,7 +17,13 @@ struct point3d
 	double_t   z;
 };
 
-
+struct point4d
+{
+	double_t  x;
+	double_t  y;
+	double_t  z;
+	double_t  w;
+};
 
 struct hdr
 {

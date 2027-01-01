@@ -1,5 +1,21 @@
 #pragma once
 
+/************************************************************************************************************
+ * class   : CStar
+ *
+ * Abstract: This class is the abstraction of a star.  It holds the location in both cartesian and spherical
+ *           polar coordinates as well as its physical properties.  This class also has the logic for drawing
+ *           a star either on the native 2D-display or exporting it to a DXF format.  Finally, this class 
+ *           has the logic to serialize the star information to an external file
+ *
+ * inherits: none
+ *
+ * Funcions:
+ *
+ * Written : Dec 2021 (gkhuber)
+ ***********************************************************************************************************/
+
+
 #include <iostream>
 #include <ostream>
 #include <fstream>

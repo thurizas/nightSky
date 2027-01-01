@@ -1,6 +1,49 @@
 #ifndef NIGHSKY_H
 #define NIGHSKY_H
 
+/************************************************************************************************************
+ * class   : nightSky  
+ *
+ * Abstract: This class is the implementation of the main form (i.e. main window) of the applictions.  A 
+ *           major difference in this application the convention that the map is set to the heliocentric 
+ *           coordinate system (i.e the equator on the map is the plane that contains the primaries equator.
+ *           Other star maps have the equator coorespondint to the equator of the planet.  Thus the ecliptic
+ *           shown of the map is actually the plane of the plants orbit prjected on the the reference sphere.
+ * 
+ *           from http://en.wikipedia.org/wiki/Stellar_density most stars visible from earth are with-in 500 
+ *           parsec's of Sol (one parsec is approximately 3.26 light years). From 
+ *           http://abyss.uoregon.edu/~js/ast122/lectures/lec26.html in neighborhood of Sol, the sellar 
+ *           density is about 1 star per cubic parsec or about 0.02886 star per cubic light year. At the 
+ *           galactic core (about 100 parsec's from galactic center) density rises to 100 stars per cubic 
+ *           parsec or about 2.8863 stars per cubic light year.
+ * 
+ *           from https://www.youtube.com/watch?v=hG1of0MroM8
+ *           we assume the density is 0.03 stars per cubic light year  
+ *            class |  frequency |   mass, (solar masses) |   temperature, kelvin |  color
+ *              O   |  0.00003%  |      \ge 16            |   \ge 30,000          |  9BB0FF
+ *              B   |  0.13%     |      2.10 - 16         |   10,000 - 30,000     |  AABFFF
+ *              A   |  0.6%      |      1.40 - 2.10       |   7,500  - 10,000     |  CAD7FF
+ *              F   |  3%        |      1.04 - 1.40       |   6,000  -  7,500     |  F8F7FF
+ *              G   |  7.6%      |      0.80 - 1.04       |   5,200  -  6,000     |  FFF4EA
+ *              K   |  12.1%     |      0.45 - 0.80       |   3,700  -  5,200     |  FFD2A1
+ *              M   |  76.45%    |      0.08 - 0.45       |   2,400  -  3,700     |  FFCC6F
+ *            
+ *           stellar propertis in terms of mass (for main sequence star) are:
+ *
+ *                  radius = M^{0.5) if M \ge M_{sol}  
+ *                         = M^{0.8} if M <  M_{sol}
+ *              Luminosity = M^{3.5}
+ *             Temperature = (L/R^2)^{0.25}
+ * 
+ *            these values are in terms of Sol parameters
+ *
+ * inherits: QMainWindown
+ *
+ * Funcions:
+ *
+ * Written : Dec 2021 (gkhuber)
+ ***********************************************************************************************************/
+
 
 #include <QMainWindow>
 #include <QVariant>
@@ -29,13 +72,9 @@ class CStar;
 /*
  *
  *
- * from http://en.wikipedia.org/wiki/Stellar_density
- * most stars visible from earth are with-in 500 parsec's of Sol
- * one parsec is approximately 3.26 light years
+ 
  *
- * from http://abyss.uoregon.edu/~js/ast122/lectures/lec26.html
- * in neighborhood of Sol, the sellar density is about 1 star per cubic parsec
- * at galactic core (about 100 parsec's from galactic center) density rises to 100 stars per cubic parsec
+
  *
  * absolute luminosity (M)     # stars (d < 20 parsec)    density (stars per cubic parsec)
  *   -1                                1

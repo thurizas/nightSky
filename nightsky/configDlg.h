@@ -1,5 +1,20 @@
 #pragma once
 
+/************************************************************************************************************
+ * class   : configDlg
+ *
+ * Abstract: The class implements a configuration dialog.  THe dialog allows for the setting of various 
+ *           parameters controlling the display, the simulation and properties about the orbit of the plant
+ *           that is observing the night sky
+ *
+ * inherits: QDialog
+ *
+ * Funcions:
+ *
+ * Written : Dec 2021 (gkhuber)
+ *           Dec 2026 (gkhuber) add field for entering the orbital parameters of the observing planet
+ ***********************************************************************************************************/
+
 
 #include <QDialog>
 #include <QPushButton>

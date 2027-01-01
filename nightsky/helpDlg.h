@@ -1,5 +1,19 @@
 #pragma once
 
+/************************************************************************************************************
+ * class   : helpDlg
+ *
+ * Abstract: Implements a dialog showing a help document.  THe format of the help document is based on the 
+ *           help system in QT.
+ *
+ * inherits: QDialog
+ *
+ * Funcions:
+ *
+ * Written : Dec 2021 (gkhuber)
+ ***********************************************************************************************************/
+
+
 #include <QDialog>
 #include <QTextBrowser>
 

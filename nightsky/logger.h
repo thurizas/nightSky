@@ -17,7 +17,11 @@
  *                   logger.
  *               (7) provides a simple command line output function ('cmdOut') 
  * 
- * History  : created May 2019 (gkhuber)
+ * inherits: none
+ *
+ * Funcions:
+ *
+ * Written :  created May 2019 (gkhuber)
  *            Jun 2023 (gkhuber) added a 'NOTICE' level to the severity enumeration.  The idea is to have a severity 
  *                               level that will always be shown regardless of the threshold.  
  *            Jul 2025 (gkhuber) (a) added a 'SUCCESS' level to the severity enumeration so that successful opeation 
@@ -28,8 +32,7 @@
  *                               prefix
  *                               (d) creaated a cmdColoOut output function that prints to the console with the 
  *                               correct prefix and also print the messages in color based on the severity of the 
- *                               message
- *            
+ *                               message         
  *********************************************************************************************************************/
 
 #ifndef _logger_h_

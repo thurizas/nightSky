@@ -1,5 +1,19 @@
 #pragma once
 
+/************************************************************************************************************
+ * class   : starsD;g
+ *
+ * Abstract: This implements a modeless dialog displaying the generated stars, thier locations and their 
+ *           physical properties.
+ *
+ * inherits: QDialog
+ *
+ * Funcions:
+ *
+ * Written : Dec 2021 (gkhuber)
+ ***********************************************************************************************************/
+
+
 #include <QDialog>
 
 

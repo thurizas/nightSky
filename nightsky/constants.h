@@ -1,6 +1,20 @@
 #ifndef _constants_h_
 #define _constants_h_
 
+/************************************************************************************************************
+ * class   : 
+ *
+ * Abstract: This header contains a number of useful constants used throughout the program
+ *
+ * inherits: none
+ *
+ * Funcions:
+ *
+ * Written : Dec 2021 (gkhuber)
+ *           Jun 2024 modified from #DEFINE .... form to static const double_t .... form (gkhuber)
+ ***********************************************************************************************************/
+
+
 #include <cstdint>
 #include <cmath>
 

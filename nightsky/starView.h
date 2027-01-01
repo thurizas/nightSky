@@ -1,5 +1,17 @@
 #pragma once
 
+/************************************************************************************************************
+ * class   : starView
+ *
+ * Abstract: This class implements a custom QGraphicsView for displaying the star map as a two-dimensional 
+ *           representation
+ *
+ * inherits: QGraphicsView
+ *
+ * Funcions:
+ *
+ * Written : Dec 2021 (gkhuber)
+ ***********************************************************************************************************/
 
 #include <QGraphicsView>
 #include <QCursor>

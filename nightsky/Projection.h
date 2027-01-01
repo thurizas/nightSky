@@ -1,5 +1,18 @@
 #pragma once
 
+/************************************************************************************************************
+ * class   : CProjection
+ *
+ * Abstract: This class serves as the pure abstract parent class of all the projection classes.
+ *
+ * inherits: none
+ *
+ * Funcions:
+ *
+ * Written : Dec 2021 (gkhuber)
+ ***********************************************************************************************************/
+
+
 #include "Grid.h"
 #include <map>
 
